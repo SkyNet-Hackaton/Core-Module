@@ -275,6 +275,10 @@ class Engine:
             if s['state']=='confirm': s['confirmation']=None;s['state']='collect'
             return {'call_id':s['call_id'],'state':s['state'],'text':'','action':'stop_tts','request_ids':s['request_ids']},None
         text=redact(event.text.strip());t=normalized(text);turn=uid();s['history'].append({'turn_id':turn,'speaker':'client','text':text,'at':now()});s['interrupted']=False
+        if (s.get('active_category')=='other' or s.get('scope_redirect')) and not s['request_ids'] and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t):
+            if s.get('active_category')=='other': s['issues']['other']['status']='cancelled'
+            s.pop('scope_redirect',None);self.issue(s,'technical');self.select(s,'technical')
+            return self.next_step(s),None
         if s['state']=='confirm' and s['confirmation'] and t in YES:
             card=self.make_card(s);s['confirmation']=None;s['active_category']=None;s['pending_field']=None
             s['state']='after_handoff' if self.pending(s) else 'handoff_ready'
@@ -324,11 +328,22 @@ class Engine:
         if old_state=='identify_intent' and words & LINK_TOPIC and words <= LINK_TOPIC | LINK_FILLERS:
             s['link_topic_pending']=True
             return self.say(s,'Понял, вопрос про связь. Интернет пропадает, работает медленно или речь о звонках?'),None
+        if s.get('scope_redirect') and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t):
+            s.pop('scope_redirect',None)
+            self.issue(s,'technical');self.select(s,'technical')
+            return self.next_step(s),None
         if old_state=='confirm': s['confirmation']=None
         a=self.analyze(s,text)
+        if s.get('scope_redirect') and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t):
+            s.pop('scope_redirect',None)
+            self.issue(s,'technical');self.select(s,'technical')
+            return self.next_step(s),None
         if s.get('link_topic_pending') and (not a or set(a.intents)<={'other'}):
             return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
         s.pop('link_topic_pending',None)
+        if old_state=='identify_intent' and a and set(a.intents)=={'other'}:
+            s['scope_redirect']=True;s['state']='identify_intent'
+            return self.say(s,model_prompt(a.suggested_reply) or 'Понимаю, но это вне наших услуг. Подсказать по интернету, телевидению, оплате или подключению?'),None
         accepted=self.apply_analysis(s,a,text,turn)
         if a and a.action in ('clarify','collect'):
             reply=model_prompt(a.suggested_reply)
@@ -359,7 +374,8 @@ class Engine:
         else:
             prompt=model_prompt(a.suggested_reply) if a else None
             prompt=prompt or (MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None)
-            if s.get('scope_redirect') or (a and a.suggested_reply=='clarify_scope'):
+            out_of_scope = bool(a and set(a.intents)=={'other'} and old_state=='identify_intent')
+            if s.get('scope_redirect') or (a and a.suggested_reply=='clarify_scope') or out_of_scope:
                 repeated=s.get('scope_redirect',False)
                 s['scope_redirect']=True
                 s['state']='identify_intent'
