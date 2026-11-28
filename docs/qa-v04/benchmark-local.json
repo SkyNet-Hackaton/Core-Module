@@ -1,0 +1,103 @@
+{
+  "mode": "in_process_mock",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "DelayedAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "delay_ms_per_analysis": 0,
+  "runs": [
+    {
+      "workers": 1,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.309,
+      "calls_per_second": 77.73,
+      "all_events_ms": {
+        "mean": 3.17,
+        "p50": 2.5,
+        "p95": 6.71,
+        "max": 16.89
+      },
+      "first_speech_ms": {
+        "mean": 3.41,
+        "p50": 2.6,
+        "p95": 6.71,
+        "max": 11.68
+      },
+      "errors": []
+    },
+    {
+      "workers": 5,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.243,
+      "calls_per_second": 98.57,
+      "all_events_ms": {
+        "mean": 11.92,
+        "p50": 11.77,
+        "p95": 18.23,
+        "max": 25.15
+      },
+      "first_speech_ms": {
+        "mean": 14.11,
+        "p50": 13.63,
+        "p95": 20.1,
+        "max": 25.15
+      },
+      "errors": []
+    },
+    {
+      "workers": 10,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.271,
+      "calls_per_second": 88.55,
+      "all_events_ms": {
+        "mean": 24.65,
+        "p50": 24.25,
+        "p95": 41.18,
+        "max": 48.27
+      },
+      "first_speech_ms": {
+        "mean": 26.9,
+        "p50": 24.14,
+        "p95": 43.53,
+        "max": 48.27
+      },
+      "errors": []
+    },
+    {
+      "workers": 20,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.272,
+      "calls_per_second": 88.2,
+      "all_events_ms": {
+        "mean": 46.1,
+        "p50": 46.45,
+        "p95": 84.35,
+        "max": 116.64
+      },
+      "first_speech_ms": {
+        "mean": 53.78,
+        "p50": 53.42,
+        "p95": 84.35,
+        "max": 85.45
+      },
+      "errors": []
+    }
+  ]
+}

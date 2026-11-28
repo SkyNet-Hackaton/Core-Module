@@ -5,7 +5,8 @@ from .models import Analysis,Fact
 class HTTPAI:
     def __init__(self,url): self.url=url
     def analyze(self,text,context,mode,allowed_actions):
-        response=httpx.post(self.url,json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=4.0)
+        headers={'Authorization':'Bearer '+os.environ['AI_TOKEN']} if os.getenv('AI_TOKEN') else {}
+        response=httpx.post(self.url,headers=headers,json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=4.0)
         response.raise_for_status()
         return Analysis.model_validate(response.json())
 

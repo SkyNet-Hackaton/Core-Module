@@ -1,0 +1,8 @@
+health: {'status': 'ok', 'ai_adapter': 'HTTPAI', 'thresholds': {'high': 0.9, 'low': 0.6}, 'data': 'synthetic_demo'}
+PASS confirmed support card, verified synthetic contract, payment vs technical
+PASS simulated handoff, callback appointment, employee transcript, resolution, review
+PASS two needs separated, high priority, unconfirmed draft
+PASS quality feedback: new conversation requests address; rule retired after smoke
+PASS HTTP integration smoke (synthetic clients, no real voice or AI)
+PASS separate HTTP processes with service authorization + outbound AI token; 401/403 enforced
+PASS readiness reports AI outage (503), liveness stays 200

@@ -6,6 +6,13 @@ services:
     environment:
       CORE_DB: /data/core.sqlite3
       AI_URL: ${AI_URL:-}
+      AI_HEALTH_URL: ${AI_HEALTH_URL:-}
+      AI_TOKEN: ${AI_TOKEN:-}
+      CORE_AUTH_ENABLED: ${CORE_AUTH_ENABLED:-0}
+      CORE_TOKEN_VOICE: ${CORE_TOKEN_VOICE:-}
+      CORE_TOKEN_EMPLOYEE: ${CORE_TOKEN_EMPLOYEE:-}
+      CORE_TOKEN_SUPERVISOR: ${CORE_TOKEN_SUPERVISOR:-}
+      CORE_TOKEN_AI: ${CORE_TOKEN_AI:-}
       JEV_HIGH: ${JEV_HIGH:-0.90}
       JEV_LOW: ${JEV_LOW:-0.60}
       DEMO_IDENTITY_TOKEN: ${DEMO_IDENTITY_TOKEN:-}
@@ -13,14 +20,16 @@ services:
     volumes:
       - core-data:/data
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).read()"]
       interval: 10s
       timeout: 3s
       retries: 5
   mock-ai:
     profiles: ["mock-ai"]
     build: .
-    command: ["uvicorn", "mock_ai:app", "--host", "0.0.0.0", "--port", "8001"]
+    command: ["uvicorn", "mock_ai:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    environment:
+      AI_TOKEN: ${AI_TOKEN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).read()"]
       interval: 10s

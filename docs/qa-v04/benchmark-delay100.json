@@ -1,0 +1,103 @@
+{
+  "mode": "in_process_mock",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "DelayedAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "delay_ms_per_analysis": 100,
+  "runs": [
+    {
+      "workers": 1,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 2.699,
+      "calls_per_second": 8.89,
+      "all_events_ms": {
+        "mean": 28.06,
+        "p50": 2.72,
+        "p95": 104.44,
+        "max": 115.05
+      },
+      "first_speech_ms": {
+        "mean": 104.19,
+        "p50": 102.96,
+        "p95": 111.23,
+        "max": 115.05
+      },
+      "errors": []
+    },
+    {
+      "workers": 5,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.834,
+      "calls_per_second": 28.78,
+      "all_events_ms": {
+        "mean": 40.2,
+        "p50": 14.03,
+        "p95": 114.74,
+        "max": 177.11
+      },
+      "first_speech_ms": {
+        "mean": 116.2,
+        "p50": 109.69,
+        "p95": 176.91,
+        "max": 177.11
+      },
+      "errors": []
+    },
+    {
+      "workers": 10,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.558,
+      "calls_per_second": 43.03,
+      "all_events_ms": {
+        "mean": 47.25,
+        "p50": 26.27,
+        "p95": 124.6,
+        "max": 150.85
+      },
+      "first_speech_ms": {
+        "mean": 120.27,
+        "p50": 118.99,
+        "p95": 141.35,
+        "max": 150.85
+      },
+      "errors": []
+    },
+    {
+      "workers": 20,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.462,
+      "calls_per_second": 51.98,
+      "all_events_ms": {
+        "mean": 68.28,
+        "p50": 57.64,
+        "p95": 151.22,
+        "max": 188.58
+      },
+      "first_speech_ms": {
+        "mean": 143.74,
+        "p50": 139.26,
+        "p95": 177.82,
+        "max": 188.58
+      },
+      "errors": []
+    }
+  ]
+}

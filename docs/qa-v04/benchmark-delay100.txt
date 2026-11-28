@@ -1,0 +1,4 @@
+workers= 1 calls=24/24 cards=24 wall=2.699s p95(speech)=111.23ms errors=0
+workers= 5 calls=24/24 cards=24 wall=0.834s p95(speech)=176.91ms errors=0
+workers=10 calls=24/24 cards=24 wall=0.558s p95(speech)=141.35ms errors=0
+workers=20 calls=24/24 cards=24 wall=0.462s p95(speech)=177.82ms errors=0

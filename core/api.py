@@ -1,7 +1,9 @@
-import os,json,sqlite3,threading,hashlib,hmac
+import os,json,sqlite3,threading,hashlib,hmac,time
+import httpx
 from datetime import datetime,timezone
 from contextlib import contextmanager, asynccontextmanager
-from fastapi import FastAPI,HTTPException,Header
+from fastapi import FastAPI,HTTPException,Header,Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .models import VoiceEvent,StatusUpdate,Review,RuleDraft,DemoVerification,CallbackSchedule,EmployeeTurn
 from .internal import DemoInternalSystems
@@ -10,6 +12,7 @@ from .engine import Engine,uid,now
 from .policy import redact
 from .adapters import build_ai
 from .config import QUESTIONS,DEPARTMENTS,HIGH,LOW
+from .infra import CallLocks, Access, log_http
 
 class Store:
     def __init__(self,path):
@@ -26,7 +29,10 @@ class Store:
         self.db.execute('INSERT INTO records VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET body=excluded.body',(k,i,json.dumps(v,ensure_ascii=False)))
     def all(self,k): return [json.loads(r[0]) for r in self.db.execute('SELECT body FROM records WHERE kind=? ORDER BY rowid',(k,))]
 
-def create_app(path=None,ai=None,identity_token=None):
+def create_app(path=None,ai=None,identity_token=None,auth_enabled=None,auth_tokens=None):
+    access=Access(auth_enabled,auth_tokens)
+    call_locks=CallLocks()
+    ai_health_url=os.getenv("AI_HEALTH_URL", "")
     internal=DemoInternalSystems()
     engine=Engine(ai or build_ai(),internal)
     token=identity_token if identity_token is not None else os.getenv("DEMO_IDENTITY_TOKEN", "")
@@ -38,51 +44,90 @@ def create_app(path=None,ai=None,identity_token=None):
         try: yield
         finally:
             store.close();store=None
-    app=FastAPI(title='SkyNet Core Module',version='0.3.0',lifespan=lifespan)
+    app=FastAPI(title='SkyNet Core Module',version='0.4.0',lifespan=lifespan)
+    @app.middleware('http')
+    async def access_and_log(request:Request,call_next):
+        started=time.perf_counter();status=500
+        try:
+            response=access.reject(request)
+            if response is None: response=await call_next(request)
+            status=response.status_code
+            return response
+        finally:
+            log_http(request,status,started)
     origins=[x.strip() for x in os.getenv('CORE_CORS_ORIGINS','').split(',') if x.strip()]
     if origins:
-        app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PATCH'],allow_headers=['Content-Type','X-Demo-Identity-Token'])
+        app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PATCH'],allow_headers=['Content-Type','X-Demo-Identity-Token','Authorization'])
     def required(k,i):
         v=store.get(k,i)
         if v is None: raise HTTPException(404,f'{k} not found')
         return v
     @app.get('/health')
     def health(): return {'status':'ok','ai_adapter':type(engine.ai).__name__,'thresholds':{'high':HIGH,'low':LOW},'data':'synthetic_demo'}
+    @app.get('/health/live')
+    def live(): return {'status':'ok'}
+    @app.get('/health/ready')
+    def ready():
+        checks={'database':'ok','ai':'not_checked' if ai_health_url=='' else 'ok'}
+        try:
+            with store.transaction(): store.db.execute('SELECT 1').fetchone()
+        except Exception: checks['database']='unavailable'
+        if ai_health_url:
+            try:
+                headers={'Authorization':'Bearer '+os.environ['AI_TOKEN']} if os.getenv('AI_TOKEN') else {}
+                r=httpx.get(ai_health_url,headers=headers,timeout=2.0);r.raise_for_status()
+                if r.json().get('status')!='ok': checks['ai']='unavailable'
+            except Exception: checks['ai']='unavailable'
+        ok='unavailable' not in checks.values()
+        return JSONResponse({'status':'ok' if ok else 'degraded','checks':checks},status_code=200 if ok else 503)
     @app.post('/v1/voice/events')
     def events(event:VoiceEvent):
         if event.caller_phone is not None and event.type!='call.started': raise HTTPException(422,'caller_phone only accepted on call.started')
         if event.type=='speech.final' and not (event.text and event.text.strip()): raise HTTPException(422,'speech.final requires text')
-        with store.transaction():
+        payload=event.model_dump(exclude_none=True)
+        fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        payload.pop('caller_phone',None)
+        if 'text' in payload: payload['text']=redact(payload['text'])
+        def replay():
             existing=store.get('event',event.event_id)
-            payload=event.model_dump(exclude_none=True)
-            fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
-            payload.pop('caller_phone',None) # no raw caller ID in the event log
-            if 'text' in payload: payload['text']=redact(payload['text'])
             if existing:
                 if (existing.get('fingerprint') != fingerprint if 'fingerprint' in existing else {k:v for k,v in existing['payload'].items() if v is not None}!=payload): raise HTTPException(409,'event_id reused with different payload')
                 return existing['response']
-            s=store.get('session',event.call_id)
+        # All session writers use the same call lock. DB snapshots/commits are short;
+        # never hold the store lock or a SQLite transaction during external AI calls.
+        with call_locks.hold(event.call_id):
+            with store.transaction():
+                cached=replay()
+                if cached is not None: return cached
+                s=store.get('session',event.call_id)
+                if event.type=='call.started':
+                    if s: raise HTTPException(409,'call already exists')
+                    rules=[r for r in store.all('rule') if r['status']=='active']
+                else:
+                    if not s: raise HTTPException(404,'call not found')
+                    if s['state']=='ended' and event.type!='call.ended': raise HTTPException(409,'call ended')
+                    if event.type.startswith('handoff.'):
+                        if s['state'] not in ('handoff_ready','handoff_failed') or event.request_id!=s.get('handoff_target'): raise HTTPException(409,'handoff not requested for this card')
+                    if s['state']=='handoff_connected' and event.type!='call.ended': raise HTTPException(409,'call already transferred')
             if event.type=='call.started':
-                if s: raise HTTPException(409,'call already exists')
-                rules=[r for r in store.all('rule') if r['status']=='active'];s,response=engine.start(event,rules);card=None
+                s,response=engine.start(event,rules);card=None
             else:
-                if not s: raise HTTPException(404,'call not found')
-                if s['state']=='ended' and event.type!='call.ended': raise HTTPException(409,'call ended')
-                if event.type.startswith('handoff.'):
-                    if s['state'] not in ('handoff_ready','handoff_failed') or event.request_id!=s.get('handoff_target'): raise HTTPException(409,'handoff not requested for this card')
-                if s['state']=='handoff_connected' and event.type!='call.ended': raise HTTPException(409,'call already transferred')
                 response,card=engine.process(s,event)
-            if card: store.put('request',card['id'],card)
-            # Keep full call transcript in every card without changing confirmed facts.
-            for rid in s['request_ids']:
-                row=store.get('request',rid)
-                if row:
-                    row['transcript']=list(s['history']); row['call_state']=s['state']; row['call_ended_at']=s['ended_at']
-                    row['handoff']=s.get('handoff',{}).get(rid,{'status':'ready'})
-                    store.put('request',rid,row)
-            store.put('session',event.call_id,s)
-            store.put('event',event.event_id,{'payload':payload,'fingerprint':fingerprint,'response':response,'at':now()})
-            return response
+            with store.transaction():
+                # Another call might have attempted the same global event ID while AI ran.
+                cached=replay()
+                if cached is not None: return cached
+                if card: store.put('request',card['id'],card)
+                # Reload latest CRM rows; never overwrite concurrent employee edits.
+                for rid in s['request_ids']:
+                    row=store.get('request',rid)
+                    if row:
+                        row['transcript']=list(s['history']); row['call_state']=s['state']; row['call_ended_at']=s['ended_at']
+                        row['handoff']=s.get('handoff',{}).get(rid,{'status':'ready'})
+                        store.put('request',rid,row)
+                store.put('session',event.call_id,s)
+                store.put('event',event.event_id,{'payload':payload,'fingerprint':fingerprint,'response':response,'at':now()})
+                return response
     @app.get('/v1/calls/{call_id}')
     def session(call_id:str):
         with store.transaction():
@@ -92,7 +137,7 @@ def create_app(path=None,ai=None,identity_token=None):
         # In production this must be replaced by a trusted identity service.
         if not token: raise HTTPException(503,'demo verifier disabled')
         if not x_demo_identity_token or not hmac.compare_digest(token,x_demo_identity_token): raise HTTPException(403,'demo verifier token required')
-        with store.transaction():
+        with call_locks.hold(call_id),store.transaction():
             s=required('session',call_id)
             if s['state'] not in ('identify_intent','collect','choose_priority') or s['request_ids'] or s.get('identity_status')=='verified':
                 raise HTTPException(409,'verification only before confirmation or handoff')
