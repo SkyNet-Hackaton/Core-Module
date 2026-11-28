@@ -3,12 +3,20 @@ import httpx
 from .models import Analysis,Fact
 
 class HTTPAI:
-    def __init__(self,url): self.url=url
+    def __init__(self,url):
+        self.url=url
+        self.guide_url=os.getenv('AI_GUIDE_URL') or (url.split('/v1/',1)[0]+'/v1/guide' if '/v1/' in url else url.rstrip('/')+'/v1/guide')
+    def _headers(self):
+        return {'Authorization':'Bearer '+os.environ['AI_TOKEN']} if os.getenv('AI_TOKEN') else {}
     def analyze(self,text,context,mode,allowed_actions):
-        headers={'Authorization':'Bearer '+os.environ['AI_TOKEN']} if os.getenv('AI_TOKEN') else {}
-        response=httpx.post(self.url,headers=headers,json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=4.0)
+        response=httpx.post(self.url,headers=self._headers(),json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=4.0)
         response.raise_for_status()
         return Analysis.model_validate(response.json())
+    def guide(self,text,context):
+        # Short deadline: a diagnostic is an optional enhancement, never a pause.
+        response=httpx.post(self.guide_url,headers=self._headers(),json={'text':text,'context':context},timeout=float(os.getenv('AI_GUIDE_TIMEOUT','1.5')))
+        response.raise_for_status()
+        return response.json().get('guide')
 
 class MockAI:
     """Deterministic synthetic classifier for integration tests, NOT a JEV/LLM."""
@@ -18,14 +26,19 @@ class MockAI:
             if c not in intents: intents.append(c)
         def fact(c,k,v,e=None):
             facts.append(Fact(category=c,key=k,value=v,evidence=e or text))
-        if re.search(r'не груз|пропада|пропал|нет интернет|не работа|обрыв|сбой|не ловит|отключил',t):
-            add('technical'); fact('technical','symptom', 'нестабильное соединение' if 'пропада' in t else 'нет доступа в интернет')
+        speed_up=bool(
+            re.search(r'мощн|скорост|быстр|усил|ускор|повыс|увелич|побольше|побыстрее',t)
+            and re.search(r'хоч|хотел|нужн|надо|можно|сдела|подключ|перей|переход|повыс|увелич|усил|ускор|дайте|добав',t)
+            and not re.search(r'роутер|маршрутизатор|оборудован|приставк',t))
+        if re.search(r'не груз|пропада|пропал|нет интернет|не работа|обрыв|сбой|не ловит|отключил|скорост\w* (?:пада|упал|низк)|медленн|тормоз|долго груз|плохо груз|буфериз|лагает',t) or speed_up:
+            add('technical'); fact('technical','symptom', 'нестабильное соединение' if re.search(r'пропада|обрыв',t) else 'низкая скорость' if speed_up or re.search(r'скорост\w* (?:пада|упал|низк)|медленн|тормоз|долго груз|плохо груз|буфериз|лагает',t) else 'нет доступа в интернет')
+            if speed_up: fact('technical','goal','сделать интернет быстрее')
         if re.search(r'оплат|платеж|деньги|баланс|списан',t):
             add('billing')
             if re.search(r'не дош|не зачис|не отображ|не прош|не поступ',t): fact('billing','payment_status','не зачислен')
             elif re.search(r'на месте|дош|зачислен|вижу|прошел|отображ|поступил',t): fact('billing','payment_status','зачислен')
         if re.search(r'подключ|провести интернет',t): add('connection')
-        if re.search(r'оборудован|купить роутер',t): add('equipment')
+        if re.search(r'оборудован|роутер|маршрутизатор|приставк',t) and not re.search(r'не работа|пропада|обрыв',t): add('equipment')
         if re.search(r'коммерческ|предложение для бизнеса',t): add('commercial')
         if re.search(r'оператор|живого человека|сотрудник',t): add('operator')
         devices=[x for x in ['телефон','ноутбук','компьютер','планшет','телевизор'] if x in t]
@@ -39,6 +52,17 @@ class MockAI:
         elif re.search(r'с оплаты|с платеж',t): selected='billing'
         elif re.search(r'с мам|с подключения',t): selected='connection'
         if context.get('state')=='choose_priority' and len(intents)==1: selected=selected or intents[0]
+        # Same policy as the AI slot extractor: a pending goal hears the expanded
+        # answer, and a soft speed reason does not fork a second issue.
+        if active and pending=='goal':
+            answer=t.strip(' .!'); raw=text.strip(' .!')
+            soft=re.search(r'медленн|тормоз|долго груз|плохо груз|буфериз|лагает|скорост\w* (?:пада|упал|низк)',t)
+            hard=re.search(r'не груз|пропада|пропал|нет интернет|не работа|обрыв|сбой|не ловит|отключил',t)
+            if active!='technical' and soft and not hard and re.search(r'потому что|так как|из-за|поэтому',t) and set(intents)<={active,'technical'}:
+                intents=[c for c in intents if c!='technical']
+            if (answer and not re.match(r'(?:не знаю|не помню|не скажу|не уверен)',answer)
+                    and not (set(intents)-{active,'technical'})):
+                fact(active,'goal',raw); add(active)
         # A short response is only interpreted against the pending slot.
         if active and pending=='payment_status' and not any(f.key==pending for f in facts):
             if t.strip(' .!') in ('да','виден','зачислен','прошел'): fact(active,pending,'зачислен'); add(active)
@@ -58,6 +82,10 @@ class MockAI:
         if re.search(r'как оплатить|способы оплаты',t): answer_id='payment_methods'
         elif 'как подключить' in t: answer_id='connection_info'
         return Analysis(intents=intents,confidence=.95 if intents or selected else .35,action_confidence=.95 if intents or selected else .35,action='answer' if answer_id else 'collect' if intents else 'clarify',selected_category=selected,facts=facts,answer_id=answer_id)
+    def guide(self,text,context):
+        # Base mock intentionally has no guides, so existing dialog tests keep
+        # their documented confirm-then-card flow. Guide tests subclass this.
+        return None
 
 def build_ai():
     url=os.getenv('AI_URL')

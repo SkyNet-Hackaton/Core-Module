@@ -1,7 +1,11 @@
 import os
 HIGH=float(os.getenv('JEV_HIGH','0.90'))
 LOW=float(os.getenv('JEV_LOW','0.60'))
+# Fast demo mode: accept a confident JEV result without waiting for the cloud LLM.
+# Defaults to HIGH, so normal deployments keep the two-stage fallback.
+ACCEPT=float(os.getenv('JEV_ACCEPT', str(HIGH)))
 if not 0 <= LOW < HIGH <= 1: raise ValueError('Invalid thresholds')
+if not 0 <= ACCEPT <= 1: raise ValueError('Invalid JEV_ACCEPT')
 DEPARTMENTS={'technical':'support','billing':'billing','connection':'sales','equipment':'support','commercial':'business','operator':'general','other':'general'}
 LABELS={'technical':'техническая проблема','billing':'оплата','connection':'подключение','equipment':'оборудование','commercial':'коммерческое предложение','operator':'разговор с сотрудником','other':'другой вопрос'}
 QUESTIONS={
@@ -13,5 +17,7 @@ QUESTIONS={
  'operator':{'goal':'По какому вопросу вы хотите поговорить с сотрудником?'},
  'other':{'goal':'Какой вопрос должен решить специалист?'}}
 REQUIRED={'technical':['symptom','devices'],'billing':['payment_status'],'connection':['address'],'equipment':['goal'],'commercial':['goal'],'operator':[],'other':['goal']}
+# A second ask for a free-text goal must not repeat the first question verbatim.
+FOLLOWUPS={'goal':'Опишите, пожалуйста, своими словами, что нужно сделать или что должно измениться.'}
 # Only generic, non-personal information from the supplied case. No invented tariff data.
 ANSWERS={'payment_methods':{'text':'Способы оплаты описаны на официальном сайте SkyNet в разделе «Способы оплаты». Если вам нужно проверить конкретный платёж, я передам вопрос специалисту.','source':'https://skynet.ru/metody-oplaty/','category':'billing'},'connection_info':{'text':'Информация о подключении размещена на официальном сайте SkyNet. Если хотите, передам вашу заявку специалисту по подключению.','source':'https://skynet.ru/order/','category':'connection'}}

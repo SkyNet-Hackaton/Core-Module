@@ -3,8 +3,9 @@ from uuid import uuid4
 import re
 from .policy import redact,wants_employee,urgent,BASE_POLICIES
 from .knowledge import approved_ids
+from .guides import allowed_guide
 from .internal import normalize_address
-from .config import HIGH,LOW,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS
+from .config import HIGH,LOW,ACCEPT,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS,FOLLOWUPS
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return str(uuid4())
@@ -12,6 +13,46 @@ def normalized(text): return re.sub(r'[^\w\s]','',text.lower().replace('ё','е'
 YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да правильно','правильно','да все правильно'}
 NO={'нет','неверно','не правильно','не согласен','не согласна','не передавайте','нет не надо','отмена','нет спасибо'}
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
+TROUBLE_YES=YES|{'помогло','получилось','заработало','да помогло','да получилось','теперь работает','все работает','интернет работает','связь есть'}
+TROUBLE_NO=NO|{'не помогло','не получилось','не заработало','нет не помогло','нет не получилось','ничего не изменилось','не сработало'}
+TROUBLE_WAIT={'секунду','одну секунду','минуту','минутку','подождите','секундочку','один момент','сейчас проверю','дайте минуту','можно минуту'}
+WAIT_PATTERN=re.compile(r'^(?:(?:дайте|можно)\s+)?(?:одну\s+)?(?:секунду|секундочку|минуту|минутку|момент)\b(?:\s*,?\s*(?:пожалуйста|проверю|проверяю|подожду|сейчас проверю))?$|^подождите\b|^(?:сейчас|щас)\s+проверю\b')
+def wait_request(text): return text in TROUBLE_WAIT or bool(WAIT_PATTERN.match(text))
+TROUBLE_NO_MARKERS=('не помогло','не получилось','не заработало','не сработало','не изменилось',
+                    'не поменялось','не меняется','не изменилась','без изменений','так и не',
+                    'все еще не','не работает','не появился','не появилась','не открывается',
+                    'не грузится','не загружается','не улучшилось','не стало лучше','не быстрее',
+                    'хуже','как было','как и было','такая же','та же','так же','то же самое',
+                    'прежнему','не все хорошо','не очень хорошо')
+TROUBLE_YES_MARKERS=('помогло','получилось','заработало','теперь работает','все работает','связь есть',
+                     'стало лучше','лучше стало','уже лучше','немного лучше','чуть лучше','получше',
+                     'быстрее','скорость выросла','скорость выше','скорость нормальная','скорость в норме',
+                     'интернет появился','появился интернет','связь появилась','появилась связь',
+                     'сайт открылся','сайт открывается','открывается','грузится','загружается',
+                     'восстановился','восстановилась','восстановилось','подключился','подключилась',
+                     'работает','нормально','все хорошо','все отлично','все ок','все супер',
+                     'все в порядке')
+TROUBLE_CONTRAST=re.compile(r'\b(?:но|только|хотя|однако|кроме)\b')
+def record_step(d,number,result):
+    """Keep one result per step; a re-asked step must not duplicate the card."""
+    for entry in d['answers']:
+        if entry['step']==number:
+            entry['result']=result;return
+    d['answers'].append({'step':number,'result':result})
+def troubleshoot_answer(text):
+    """Classify an expanded answer to "Получилось?".
+
+    A plain yes/no is not required: "роутер перезагрузил, интернет появился"
+    is a yes, "скорость такая же" is a no, and "стало лучше, но видео ещё
+    тормозит" is partial. Partial advances to the next step without closing the
+    issue, so a qualified answer is heard instead of being re-asked verbatim.
+    """
+    negative=text in TROUBLE_NO or any(marker in text for marker in TROUBLE_NO_MARKERS)
+    positive=text in TROUBLE_YES or any(marker in text for marker in TROUBLE_YES_MARKERS)
+    if TROUBLE_CONTRAST.search(text) and (negative or positive): return 'partial'
+    if negative: return 'no'
+    if positive: return 'yes'
+    return None
 
 class Engine:
     def __init__(self,ai,internal=None): self.ai=ai; self.internal=internal
@@ -51,7 +92,7 @@ class Engine:
             if (not address or normalize_address(address)==normalize_address(snapshot['contract']['address'])) and (not contract or contract.strip().casefold()==snapshot['contract']['id'].casefold()):
                 ctx['verified_context']={'scope':'verified_caller_contract','facts':{k:{'value':v['value'],'source':v['source']} for k,v in snapshot['internal_facts'].items()}}
         actions=['clarify','collect','answer','handoff'] if s['state']!='confirm' else ['clarify','collect']
-        for mode, threshold in [('jev',HIGH),('llm',LOW)]:
+        for mode, threshold in [('jev',ACCEPT),('llm',LOW)]:
             try:
                 a=self.ai.analyze(text,ctx,mode,actions)
                 s['decisions'].append({'mode':mode,'confidence':a.confidence,'action_confidence':a.action_confidence,'proposal':a.action})
@@ -80,16 +121,90 @@ class Engine:
             issue['facts'][f.key]={'value':f.value,'source':'client_report','evidence':f.evidence,'turn_id':turn,'previous_value':previous['value'] if previous and previous['value']!=f.value else None}
             accepted+=1
         return accepted
+    def start_guide(self,s,issue):
+        """Ask AI for a synthetic guide and start it, or return None.
+
+        Fail-open: a slow or broken AI must not delay the normal dialog.
+        """
+        guide_method=getattr(self.ai,'guide',None)
+        if not guide_method: return None
+        facts=issue.get('facts',{})
+        symptom=facts.get('symptom',{}).get('value','')
+        devices=facts.get('devices',{}).get('value','')
+        query=' '.join(x for x in (symptom,devices) if x)
+        if not query: return None
+        try:
+            guide=allowed_guide(guide_method(query,{'category':'technical','symptom':symptom,'devices':devices}))
+        except Exception:
+            return None
+        if not guide: return None
+        issue['diagnostics']={'guide_id':guide['guide_id'],'title':guide['title'],'outcome':None,'steps':guide['steps'],'answers':[],'step_index':0,'intro':guide['intro']}
+        s['state']='troubleshoot';s['pending_field']=None;s['confirmation']=None
+        return self.guide_step_text(s)
+    def guide_step_text(self,s,lead=''):
+        issue=s['issues'][s['active_category']];d=issue['diagnostics'];number=d['step_index']+1
+        intro=''
+        if number==1 and d.get('intro') and not d.get('intro_spoken'):
+            intro=d['intro']+' ';d['intro_spoken']=True
+        return self.say(s,f"{lead}{intro}Шаг {number} из {len(d['steps'])}. {d['steps'][number-1]} Получилось?")
+    def troubleshoot_turn(self,s,t):
+        c=s['active_category'];issue=s['issues'][c];d=issue['diagnostics'];number=d['step_index']+1
+        if wait_request(t):
+            return self.say(s,'Конечно, я подожду. Скажите, когда получится.')
+        if wants_employee(t) or ((t.startswith(('переда','соедин','переключ')) or 'передайте' in t or 'передай' in t) and ('поддержк' in t or 'специалист' in t)):
+            d['outcome']='unresolved';record_step(d,number,'handoff_requested')
+            return self.next_step(s,force=True)
+        answer=troubleshoot_answer(t)
+        if answer in ('no','partial'):
+            record_step(d,number,answer);d['unclear']=0
+            if answer=='partial': d['partial']=True
+            if number<len(d['steps']):
+                d['step_index']=number
+                lead='Понял, стало лучше, но не до конца. ' if answer=='partial' else ''
+                return self.guide_step_text(s,lead)
+            d['outcome']='unresolved'
+            return self.next_step(s,force=True)
+        if answer=='yes':
+            record_step(d,number,'yes');d['outcome']='resolved'
+            issue['status']='clarified';s['active_category']=None;s['pending_field']=None;s['confirmation']=None
+            if self.pending(s): return self.ask_priority(s)
+            s['state']='ended';s['ended_at']=now()
+            return self.say(s,'Отлично, связь восстановилась. Обращение в поддержку не требуется. Спасибо, что позвонили.','end')
+        # An unclear answer gets one re-ask, then the step is recorded and the
+        # guide moves on: a caller who cannot answer step 1 still deserves
+        # steps 2 and 3 instead of a card that only shows one unanswered step.
+        d['unclear']=d.get('unclear',0)+1
+        if d['unclear']<2:
+            return self.say(s,'Понял. Опишите, пожалуйста, что изменилось: стало лучше, осталось как было или стало хуже?')
+        record_step(d,number,'unclear');d['unclear']=0
+        if number<len(d['steps']):
+            d['step_index']=number;return self.guide_step_text(s)
+        d['outcome']='unresolved'
+        return self.next_step(s,force=True)
     def next_step(self,s,force=False):
         c=s['active_category']; issue=s['issues'][c]
         required=list(REQUIRED[c]); required.extend(r['required_fact'] for r in s['rules'] if r['category']==c and r['required_fact'] not in required)
         missing=[k for k in required if k not in issue['facts'] or issue['facts'][k]['value']=='неизвестно']
         if missing and not force:
+            repeated=s.get('pending_field')==missing[0]
             s['pending_field']=missing[0];s['state']='collect'
-            return self.say(s,QUESTIONS[c][missing[0]])
+            # A request for more speed should be acknowledged, not treated as
+            # an unexplained problem. Ask the same next fact in plain words.
+            goal=issue['facts'].get('goal',{}).get('value','')
+            if c=='technical' and missing[0]=='devices' and not repeated and ('быстрее' in goal or 'скорост' in goal):
+                return self.say(s,'Понял, нужна более высокая скорость. На каких устройствах это заметно?')
+            question=FOLLOWUPS.get(missing[0]) if repeated and missing[0] in FOLLOWUPS else QUESTIONS[c][missing[0]]
+            return self.say(s,question)
+        if not force and c=='technical' and not issue.get('diagnostics'):
+            guided=self.start_guide(s,issue)
+            if guided: return guided
         s['pending_field']=None;s['state']='confirm';s['confirmation']={'category':c,'summary':self.summary(s,c),'facts':dict(issue['facts']),'missing':missing,'id':uid()}
         unresolved='; '.join(QUESTIONS[c][k] for k in missing)
-        return self.say(s,'Правильно понимаю: '+self.spoken_summary(s,c)+'? '+('Осталось уточнить: '+unresolved+' ' if missing else '')+'Передать это обращение специалисту?',confirmation_id=s['confirmation']['id'])
+        diagnostics=issue.get('diagnostics',{})
+        note=''
+        if diagnostics.get('outcome')=='unresolved':
+            note='Диагностика помогла частично. ' if diagnostics.get('partial') else 'Удалённая диагностика не помогла. '
+        return self.say(s,'Правильно понимаю: '+self.spoken_summary(s,c)+'? '+('Осталось уточнить: '+unresolved+' ' if missing else '')+note+'Передать это обращение специалисту?',confirmation_id=s['confirmation']['id'])
     def make_card(self,s):
         snap=s['confirmation'];c=snap['category'];issue=s['issues'][c];rid=uid()
         issue['status']='handed_off';issue['request_id']=rid;s['request_ids'].append(rid)
@@ -98,6 +213,10 @@ class Engine:
         sources=[ANSWERS[x]['source'] for x in ANSWERS if ANSWERS[x]['category']==c]
         card={'id':rid,'call_id':s['call_id'],'category':c,'department':DEPARTMENTS[c],'status':'waiting_employee','confirmation_status':'confirmed','confirmation_id':snap['id'],'confirmed_at':now(),'created_at':now(),'summary':snap['summary'],'facts':snap['facts'],'secondary_needs':other,'priority':issue.get('priority','normal'),'priority_evidence':issue.get('priority_evidence'),'identity_status':s['identity_status'],'transcript':list(s['history']),'open_questions':[QUESTIONS[c][k] for k in snap['missing']] or [next_question],'recommendation':next_question,'sources':sources,'status_history':[],'reviews':[]}
         card['knowledge_refs']=approved_ids(issue.get('source_ids',[]),c)
+        card['diagnostics']=None
+        if issue.get('diagnostics'):
+            diagnostics=issue['diagnostics']
+            card['diagnostics']={'guide_id':diagnostics.get('guide_id'),'title':diagnostics.get('title',''),'outcome':diagnostics.get('outcome'),'steps':list(diagnostics.get('steps',[])),'answers':list(diagnostics.get('answers',[]))}
         card['customer']=None;card['contract']=None;card['internal_facts']={}
         card['callback']=None;card['employee_transcript']=[]
         # Connection refers to a new location, not the current subscriber contract.
@@ -161,6 +280,8 @@ class Engine:
         if t in {'до свидания','завершить звонок','на этом все'} and not s['request_ids']:
             s['state']='ended';s['ended_at']=now();s['confirmation']=None
             return self.say(s,'Спасибо за обращение. До свидания.','end'),None
+        if s['state']=='troubleshoot':
+            return self.troubleshoot_turn(s,t),None
         if wants_employee(t):
             pending=self.pending(s)
             if s['active_category'] in pending: c=s['active_category']
