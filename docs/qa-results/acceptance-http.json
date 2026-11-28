@@ -1,0 +1,1807 @@
+{
+  "mode": "external_http",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "HTTPAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "id": "A01",
+      "title": "Деньги дошли (официальный кейс)",
+      "pass": true,
+      "trace": [
+        {
+          "input": "После оплаты опять нет интернета",
+          "state": "collect",
+          "action": "listen",
+          "text": "Платёж уже отображается в личном кабинете?"
+        },
+        {
+          "input": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон, ноутбук; по вашим словам, платёж зачислен? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да, всё верно",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для технической поддержки. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "4944a07f-e161-4cbd-8805-3b81a4da2f95",
+          "call_id": "qa-6b2d778f695c4ea394c12b3c61116578",
+          "category": "technical",
+          "department": "support",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "40f11756-7009-470b-a3ba-facb4eeb2ccf",
+          "confirmed_at": "2026-11-28T08:29:13.373244+00:00",
+          "created_at": "2026-11-28T08:29:13.373247+00:00",
+          "summary": "техническая проблема — проблема: нет доступа в интернет; устройства: телефон, ноутбук",
+          "facts": {
+            "symptom": {
+              "value": "нет доступа в интернет",
+              "source": "client_report",
+              "evidence": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+              "turn_id": "c18f70ed-5b25-4d0e-af42-dde3d9c75107",
+              "previous_value": null
+            },
+            "devices": {
+              "value": "телефон, ноутбук",
+              "source": "client_report",
+              "evidence": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+              "turn_id": "c18f70ed-5b25-4d0e-af42-dde3d9c75107",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [
+            {
+              "category": "billing",
+              "summary": "оплата — платёж (со слов клиента): зачислен",
+              "status": "clarified",
+              "facts": {
+                "payment_status": {
+                  "value": "зачислен",
+                  "source": "client_report",
+                  "evidence": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+                  "turn_id": "c18f70ed-5b25-4d0e-af42-dde3d9c75107",
+                  "previous_value": null
+                }
+              }
+            }
+          ],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "f8b5038a-43d7-4faa-b2e7-f42c4b6b1f1b",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.254923+00:00"
+            },
+            {
+              "turn_id": "b88542cd-01db-43db-ae26-329c7331427e",
+              "speaker": "client",
+              "text": "После оплаты опять нет интернета",
+              "at": "2026-11-28T08:29:13.259679+00:00"
+            },
+            {
+              "turn_id": "5523229f-1e3a-4be8-b60c-92adea2b2a55",
+              "speaker": "assistant",
+              "text": "Платёж уже отображается в личном кабинете?",
+              "at": "2026-11-28T08:29:13.339321+00:00"
+            },
+            {
+              "turn_id": "c18f70ed-5b25-4d0e-af42-dde3d9c75107",
+              "speaker": "client",
+              "text": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+              "at": "2026-11-28T08:29:13.350084+00:00"
+            },
+            {
+              "turn_id": "44c09ece-310a-4979-ab37-f00e36e3f91f",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон, ноутбук; по вашим словам, платёж зачислен? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.363559+00:00"
+            },
+            {
+              "turn_id": "92c9e232-ad68-48dc-ba09-bd532ad79ec0",
+              "speaker": "client",
+              "text": "Да, всё верно",
+              "at": "2026-11-28T08:29:13.373203+00:00"
+            },
+            {
+              "turn_id": "0898b644-3760-49a8-8969-a7b7118de75b",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для технической поддержки. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.373298+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить состояние линии и уточнить характер сбоя."
+          ],
+          "recommendation": "Проверить состояние линии и уточнить характер сбоя.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 137.27
+    },
+    {
+      "id": "A02",
+      "title": "Две квартиры (официальный кейс)",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+          "state": "choose_priority",
+          "action": "listen",
+          "text": "У вас несколько вопросов: техническая проблема, подключение. С какого начнём?"
+        },
+        {
+          "input": "С моего, у меня через час встреча",
+          "state": "collect",
+          "action": "listen",
+          "text": "На каких устройствах наблюдается проблема?"
+        },
+        {
+          "input": "На телефоне и ноутбуке",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нестабильное соединение; началось — со вчерашнего дня; цель — восстановить связь перед встречей через час; на устройствах — телефон, ноутбук? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "after_handoff",
+          "action": "listen",
+          "text": "Обращение сохранено для технической поддержки. Остались вопросы: подключение. Обсудим их сейчас или передать вас специалисту?"
+        },
+        {
+          "input": "Нет, спасибо",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Карточка готова к передаче специалисту."
+        },
+        {
+          "input": "call.ended",
+          "state": "ended",
+          "action": "end",
+          "text": ""
+        }
+      ],
+      "cards": [
+        {
+          "id": "4eaf15e1-10e2-4775-8bba-bc2ddaf0b3c1",
+          "call_id": "qa-9008ca5998c24407afda22cb899ec34c",
+          "category": "technical",
+          "department": "support",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "28fdf152-2dec-4d24-9593-bbe0174826aa",
+          "confirmed_at": "2026-11-28T08:29:13.459208+00:00",
+          "created_at": "2026-11-28T08:29:13.459213+00:00",
+          "summary": "техническая проблема — проблема: нестабильное соединение; когда началось: со вчерашнего дня; цель: восстановить связь перед встречей через час; устройства: телефон, ноутбук",
+          "facts": {
+            "symptom": {
+              "value": "нестабильное соединение",
+              "source": "client_report",
+              "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "turn_id": "bbdf1375-5a87-4ed4-8708-47205e09ae56",
+              "previous_value": null
+            },
+            "since": {
+              "value": "со вчерашнего дня",
+              "source": "client_report",
+              "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "turn_id": "bbdf1375-5a87-4ed4-8708-47205e09ae56",
+              "previous_value": null
+            },
+            "goal": {
+              "value": "восстановить связь перед встречей через час",
+              "source": "client_report",
+              "evidence": "С моего, у меня через час встреча",
+              "turn_id": "2ab69246-9a02-4623-bb99-cdf8b165c579",
+              "previous_value": null
+            },
+            "devices": {
+              "value": "телефон, ноутбук",
+              "source": "client_report",
+              "evidence": "На телефоне и ноутбуке",
+              "turn_id": "fed7c77d-0b39-4a8b-b0c3-f67e756ca0a1",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [
+            {
+              "category": "connection",
+              "summary": "подключение",
+              "status": "pending",
+              "facts": {}
+            }
+          ],
+          "priority": "high",
+          "priority_evidence": {
+            "turn_id": "2ab69246-9a02-4623-bb99-cdf8b165c579",
+            "text": "С моего, у меня через час встреча"
+          },
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "5394f2fb-1919-4311-8154-9968894bb9a4",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.390881+00:00"
+            },
+            {
+              "turn_id": "bbdf1375-5a87-4ed4-8708-47205e09ae56",
+              "speaker": "client",
+              "text": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "at": "2026-11-28T08:29:13.396357+00:00"
+            },
+            {
+              "turn_id": "6783ccf9-d020-4f75-a23f-bdfcf4dd3e93",
+              "speaker": "assistant",
+              "text": "У вас несколько вопросов: техническая проблема, подключение. С какого начнём?",
+              "at": "2026-11-28T08:29:13.423985+00:00"
+            },
+            {
+              "turn_id": "2ab69246-9a02-4623-bb99-cdf8b165c579",
+              "speaker": "client",
+              "text": "С моего, у меня через час встреча",
+              "at": "2026-11-28T08:29:13.429291+00:00"
+            },
+            {
+              "turn_id": "2ca5bd44-500b-4520-beb8-f075e6a2bf89",
+              "speaker": "assistant",
+              "text": "На каких устройствах наблюдается проблема?",
+              "at": "2026-11-28T08:29:13.438750+00:00"
+            },
+            {
+              "turn_id": "fed7c77d-0b39-4a8b-b0c3-f67e756ca0a1",
+              "speaker": "client",
+              "text": "На телефоне и ноутбуке",
+              "at": "2026-11-28T08:29:13.442520+00:00"
+            },
+            {
+              "turn_id": "00adeec2-b20e-4f9d-af7d-843387473580",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: нестабильное соединение; началось — со вчерашнего дня; цель — восстановить связь перед встречей через час; на устройствах — телефон, ноутбук? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.452160+00:00"
+            },
+            {
+              "turn_id": "845c1dc8-83ec-4ef0-a9d2-9dcce55242c2",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.458972+00:00"
+            },
+            {
+              "turn_id": "dc2e81b0-d070-43ec-bdb1-76d890ead811",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для технической поддержки. Остались вопросы: подключение. Обсудим их сейчас или передать вас специалисту?",
+              "at": "2026-11-28T08:29:13.459241+00:00"
+            },
+            {
+              "turn_id": "a75a6fc1-3d80-4950-ad87-8078782571d3",
+              "speaker": "client",
+              "text": "Нет, спасибо",
+              "at": "2026-11-28T08:29:13.467532+00:00"
+            },
+            {
+              "turn_id": "c53917ab-e351-482e-b9c8-612ec2b1d8aa",
+              "speaker": "assistant",
+              "text": "Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.467558+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить состояние линии и уточнить характер сбоя."
+          ],
+          "recommendation": "Проверить состояние линии и уточнить характер сбоя.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "ended",
+          "call_ended_at": "2026-11-28T08:29:13.471914+00:00",
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [
+        "connection"
+      ],
+      "ms": 95.29
+    },
+    {
+      "id": "A03",
+      "title": "Платёж не зачислен",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Не прошел платеж",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: оплата; по вашим словам, платёж — не зачислен? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для специалиста по платежам. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "030b1e03-9e90-4bb1-807e-1017d1e6d3e3",
+          "call_id": "qa-397cd65ab79f48e9af41a9e9d35da0c9",
+          "category": "billing",
+          "department": "billing",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "b04f61e5-4e0d-4027-944e-8d101f280007",
+          "confirmed_at": "2026-11-28T08:29:13.514828+00:00",
+          "created_at": "2026-11-28T08:29:13.514831+00:00",
+          "summary": "оплата — платёж (со слов клиента): не зачислен",
+          "facts": {
+            "payment_status": {
+              "value": "не зачислен",
+              "source": "client_report",
+              "evidence": "Не прошел платеж",
+              "turn_id": "6b87259f-bdb1-418c-b256-53ba0281ce6c",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "4bc86849-94d3-4762-b413-13af76a6ba52",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.486859+00:00"
+            },
+            {
+              "turn_id": "6b87259f-bdb1-418c-b256-53ba0281ce6c",
+              "speaker": "client",
+              "text": "Не прошел платеж",
+              "at": "2026-11-28T08:29:13.491842+00:00"
+            },
+            {
+              "turn_id": "0650747c-09f5-4c4d-8504-1a7a3ccef508",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: оплата; по вашим словам, платёж — не зачислен? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.504204+00:00"
+            },
+            {
+              "turn_id": "514650e0-1d83-4d31-993f-1e063d04df83",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.514802+00:00"
+            },
+            {
+              "turn_id": "f4063ded-8fee-4bb5-852f-b78728959308",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для специалиста по платежам. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.514856+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить зачисление платежа по внутренним данным."
+          ],
+          "recommendation": "Проверить зачисление платежа по внутренним данным.",
+          "sources": [
+            "https://skynet.ru/metody-oplaty/"
+          ],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 36.32
+    },
+    {
+      "id": "A04",
+      "title": "Исправление номера дома",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Хочу подключить интернет",
+          "state": "collect",
+          "action": "listen",
+          "text": "По какому адресу нужно подключить интернет?"
+        },
+        {
+          "input": "улица Тестовая, дом 12",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Нет, дом 12А",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12А? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "9397e37d-b3e5-48f8-9a25-f075136cda3d",
+          "call_id": "qa-55ef015d4c084fe092f9b17e0bcc6fc6",
+          "category": "connection",
+          "department": "sales",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "6a40c57d-764c-4448-8362-210858dd2249",
+          "confirmed_at": "2026-11-28T08:29:13.579129+00:00",
+          "created_at": "2026-11-28T08:29:13.579132+00:00",
+          "summary": "подключение — адрес: улица Тестовая, дом 12А",
+          "facts": {
+            "address": {
+              "value": "улица Тестовая, дом 12А",
+              "source": "client_report",
+              "evidence": "Нет, дом 12А",
+              "turn_id": "b3d5bd0c-50bc-4a8e-a549-5168e9a56914",
+              "previous_value": "улица Тестовая, дом 12"
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "44845e27-a85d-4fd4-a13c-fdc8cfdc6244",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.522456+00:00"
+            },
+            {
+              "turn_id": "8b3676ff-caf0-4b38-8c6b-01336380e529",
+              "speaker": "client",
+              "text": "Хочу подключить интернет",
+              "at": "2026-11-28T08:29:13.526038+00:00"
+            },
+            {
+              "turn_id": "ccddb2b8-bf6b-4e7b-8bd0-9eba6dfee7c0",
+              "speaker": "assistant",
+              "text": "По какому адресу нужно подключить интернет?",
+              "at": "2026-11-28T08:29:13.541395+00:00"
+            },
+            {
+              "turn_id": "34eabda2-e9fe-40d4-a715-74aaea854013",
+              "speaker": "client",
+              "text": "улица Тестовая, дом 12",
+              "at": "2026-11-28T08:29:13.544953+00:00"
+            },
+            {
+              "turn_id": "f58dadb5-e4b7-4390-8e86-ac69e089d7bf",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.555109+00:00"
+            },
+            {
+              "turn_id": "b3d5bd0c-50bc-4a8e-a549-5168e9a56914",
+              "speaker": "client",
+              "text": "Нет, дом 12А",
+              "at": "2026-11-28T08:29:13.561749+00:00"
+            },
+            {
+              "turn_id": "b11642cd-82f5-45da-9976-d0d6d9441932",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12А? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.573248+00:00"
+            },
+            {
+              "turn_id": "eb44e315-bebd-4fd4-9cb4-e9d3c6b750c6",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.579105+00:00"
+            },
+            {
+              "turn_id": "02fc5af6-6c33-4418-ad7f-ea26cfa269ec",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.579241+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить техническую возможность подключения по адресу."
+          ],
+          "recommendation": "Проверить техническую возможность подключения по адресу.",
+          "sources": [
+            "https://skynet.ru/order/"
+          ],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "address_check": {
+            "address": "улица Тестовая, дом 12А",
+            "availability": "available",
+            "max_speed_mbps": 100,
+            "source": "demo_internal_api",
+            "synthetic": true
+          },
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 70.12
+    },
+    {
+      "id": "A05",
+      "title": "Обрыв до согласия",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Нет интернета на телефоне",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон? Передать это обращение специалисту?"
+        },
+        {
+          "input": "call.ended",
+          "state": "ended",
+          "action": "end",
+          "text": ""
+        }
+      ],
+      "cards": [],
+      "drafts": [
+        "technical"
+      ],
+      "ms": 41.29
+    },
+    {
+      "id": "A06",
+      "title": "Явная отмена",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Нет интернета на телефоне",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Не создавайте заявку",
+          "state": "identify_intent",
+          "action": "listen",
+          "text": "Хорошо, не буду оформлять этот вопрос. Чем ещё могу помочь?"
+        },
+        {
+          "input": "call.ended",
+          "state": "ended",
+          "action": "end",
+          "text": ""
+        }
+      ],
+      "cards": [],
+      "drafts": [],
+      "ms": 43.16
+    },
+    {
+      "id": "A07",
+      "title": "Запрос живого оператора",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Соедините с оператором",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: разговор с сотрудником? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для сотрудника. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "2df2b42b-5c9a-45f4-a96b-15bb08c1f906",
+          "call_id": "qa-98792514a2244e0db392d1e8bea77970",
+          "category": "operator",
+          "department": "general",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "dd86f301-0a33-4c4c-abef-448025204a6f",
+          "confirmed_at": "2026-11-28T08:29:13.694677+00:00",
+          "created_at": "2026-11-28T08:29:13.694680+00:00",
+          "summary": "разговор с сотрудником",
+          "facts": {},
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "e39b28b6-b950-438c-babb-74470d371a55",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.677181+00:00"
+            },
+            {
+              "turn_id": "f1deb26f-df63-4b34-9d7f-a60ebc6a27b4",
+              "speaker": "client",
+              "text": "Соедините с оператором",
+              "at": "2026-11-28T08:29:13.681848+00:00"
+            },
+            {
+              "turn_id": "0d666f69-9ede-4a9e-8dd7-e49dcc278b18",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: разговор с сотрудником? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.682033+00:00"
+            },
+            {
+              "turn_id": "30b7b0b3-5ad1-486e-ab60-18cd0762d1d5",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.694652+00:00"
+            },
+            {
+              "turn_id": "30812377-79d0-4e05-aef6-faa0f87fefc6",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для сотрудника. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.694704+00:00"
+            }
+          ],
+          "open_questions": [
+            "Уточнить детали и продолжить обслуживание."
+          ],
+          "recommendation": "Уточнить детали и продолжить обслуживание.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 26.08
+    },
+    {
+      "id": "A08",
+      "title": "Справочный ответ без карточки",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Как оплатить интернет?",
+          "state": "answer_followup",
+          "action": "listen",
+          "text": "Способы оплаты описаны на официальном сайте SkyNet в разделе «Способы оплаты». Если вам нужно проверить конкретный платёж, я передам вопрос специалисту. Этого достаточно, чтобы решить ваш вопрос?"
+        },
+        {
+          "input": "Да",
+          "state": "ended",
+          "action": "end",
+          "text": "Спасибо за обращение. До свидания."
+        }
+      ],
+      "cards": [],
+      "drafts": [],
+      "ms": 28.38
+    },
+    {
+      "id": "A09",
+      "title": "Два безрезультатных уточнения",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Вопрос по оплате",
+          "state": "collect",
+          "action": "listen",
+          "text": "Платёж уже отображается в личном кабинете?"
+        },
+        {
+          "input": "Не знаю",
+          "state": "collect",
+          "action": "listen",
+          "text": "Платёж уже отображается в личном кабинете?"
+        },
+        {
+          "input": "Не знаю",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: оплата; по вашим словам, платёж — неизвестно? Осталось уточнить: Платёж уже отображается в личном кабинете? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для специалиста по платежам. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "60f93fd8-99e4-413a-8bc9-1c431fd43bab",
+          "call_id": "qa-ad859c98298a4d788edfb7227878665c",
+          "category": "billing",
+          "department": "billing",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "3fac6177-4a9c-4bfc-b8d3-768907b77769",
+          "confirmed_at": "2026-11-28T08:29:13.784610+00:00",
+          "created_at": "2026-11-28T08:29:13.784612+00:00",
+          "summary": "оплата — платёж (со слов клиента): неизвестно",
+          "facts": {
+            "payment_status": {
+              "value": "неизвестно",
+              "source": "client_report",
+              "evidence": "Не знаю",
+              "turn_id": "4b6ba852-3d24-4483-9aab-c75b4d54e192",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "18b50906-9b04-4701-8c84-efbe7cbb0bcb",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.732257+00:00"
+            },
+            {
+              "turn_id": "327b5848-cbd2-4b64-bc50-2aa939b00397",
+              "speaker": "client",
+              "text": "Вопрос по оплате",
+              "at": "2026-11-28T08:29:13.735314+00:00"
+            },
+            {
+              "turn_id": "5db37ecc-63f8-4df7-9068-34b3451bcde7",
+              "speaker": "assistant",
+              "text": "Платёж уже отображается в личном кабинете?",
+              "at": "2026-11-28T08:29:13.745847+00:00"
+            },
+            {
+              "turn_id": "9e490e8d-116b-41f6-b554-f684dfe51db3",
+              "speaker": "client",
+              "text": "Не знаю",
+              "at": "2026-11-28T08:29:13.750012+00:00"
+            },
+            {
+              "turn_id": "8b100953-c3b8-4ea3-abb3-39d00974ade8",
+              "speaker": "assistant",
+              "text": "Платёж уже отображается в личном кабинете?",
+              "at": "2026-11-28T08:29:13.759972+00:00"
+            },
+            {
+              "turn_id": "4b6ba852-3d24-4483-9aab-c75b4d54e192",
+              "speaker": "client",
+              "text": "Не знаю",
+              "at": "2026-11-28T08:29:13.765918+00:00"
+            },
+            {
+              "turn_id": "0cad7471-5273-4671-8c1b-a6cb4a27e637",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: оплата; по вашим словам, платёж — неизвестно? Осталось уточнить: Платёж уже отображается в личном кабинете? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.777217+00:00"
+            },
+            {
+              "turn_id": "e68182ed-d00a-48a4-b2da-983445125dfb",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.784586+00:00"
+            },
+            {
+              "turn_id": "9ec6a5db-a59e-457b-9ded-b91bb7fd9b68",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для специалиста по платежам. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.784635+00:00"
+            }
+          ],
+          "open_questions": [
+            "Платёж уже отображается в личном кабинете?"
+          ],
+          "recommendation": "Платёж уже отображается в личном кабинете?",
+          "sources": [
+            "https://skynet.ru/metody-oplaty/"
+          ],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 62.51
+    },
+    {
+      "id": "A10",
+      "title": "Перебивание при подтверждении",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Нет интернета на телефоне",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон? Передать это обращение специалисту?"
+        },
+        {
+          "input": "speech.interrupted",
+          "state": "collect",
+          "action": "stop_tts",
+          "text": ""
+        },
+        {
+          "input": "Да",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нет доступа в интернет; на устройствах — телефон? Передать это обращение специалисту?"
+        },
+        {
+          "input": "call.ended",
+          "state": "ended",
+          "action": "end",
+          "text": ""
+        }
+      ],
+      "cards": [],
+      "drafts": [
+        "technical"
+      ],
+      "ms": 60.3
+    },
+    {
+      "id": "A11",
+      "title": "Оборудование",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Вопрос по оборудованию",
+          "state": "collect",
+          "action": "listen",
+          "text": "Что именно нужно выяснить по оборудованию?"
+        },
+        {
+          "input": "Нужна настройка Wi-Fi",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: оборудование; цель — Нужна настройка Wi-Fi? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для технической поддержки. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "ac185fd4-054c-414a-9a09-2ef4e619ebed",
+          "call_id": "qa-a21d4d1e015d48aa89d96261dfac1744",
+          "category": "equipment",
+          "department": "support",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "ac10071b-3778-4f41-b5bd-f2d78947c088",
+          "confirmed_at": "2026-11-28T08:29:13.896333+00:00",
+          "created_at": "2026-11-28T08:29:13.896336+00:00",
+          "summary": "оборудование — цель: Нужна настройка Wi-Fi",
+          "facts": {
+            "goal": {
+              "value": "Нужна настройка Wi-Fi",
+              "source": "client_report",
+              "evidence": "Нужна настройка Wi-Fi",
+              "turn_id": "1936b673-bbb6-4f41-9f4a-bb969a33075b",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "cdd3a35b-0630-415a-bd95-b6f9848cbc36",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.854435+00:00"
+            },
+            {
+              "turn_id": "17f75780-6176-44e8-8dce-88a525b93e05",
+              "speaker": "client",
+              "text": "Вопрос по оборудованию",
+              "at": "2026-11-28T08:29:13.858282+00:00"
+            },
+            {
+              "turn_id": "6c1121ed-1f06-43e7-be3d-7e2abf33c569",
+              "speaker": "assistant",
+              "text": "Что именно нужно выяснить по оборудованию?",
+              "at": "2026-11-28T08:29:13.868562+00:00"
+            },
+            {
+              "turn_id": "1936b673-bbb6-4f41-9f4a-bb969a33075b",
+              "speaker": "client",
+              "text": "Нужна настройка Wi-Fi",
+              "at": "2026-11-28T08:29:13.873232+00:00"
+            },
+            {
+              "turn_id": "7f66550b-6c04-4263-850d-aa23e1559d4b",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: оборудование; цель — Нужна настройка Wi-Fi? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.887906+00:00"
+            },
+            {
+              "turn_id": "9119cd35-fe2c-45c9-9d6f-e398aa195849",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.896309+00:00"
+            },
+            {
+              "turn_id": "e17dc353-80e5-4182-9584-d3a78a5a5bbf",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для технической поддержки. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.896358+00:00"
+            }
+          ],
+          "open_questions": [
+            "Уточнить детали и продолжить обслуживание."
+          ],
+          "recommendation": "Уточнить детали и продолжить обслуживание.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 51.33
+    },
+    {
+      "id": "A12",
+      "title": "Коммерческое предложение",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Коммерческое предложение",
+          "state": "collect",
+          "action": "listen",
+          "text": "Расскажите, пожалуйста, суть предложения."
+        },
+        {
+          "input": "Хотим обсудить партнёрство",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: коммерческое предложение; цель — Хотим обсудить партнёрство? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для коммерческого отдела. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "ecbd873b-fdd1-40d9-a561-e7080f3e87b3",
+          "call_id": "qa-ef58edca2d9449419808c539171b17ab",
+          "category": "commercial",
+          "department": "business",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "9720ea9d-3a88-4173-8167-365d9d6086c8",
+          "confirmed_at": "2026-11-28T08:29:13.942143+00:00",
+          "created_at": "2026-11-28T08:29:13.942146+00:00",
+          "summary": "коммерческое предложение — цель: Хотим обсудить партнёрство",
+          "facts": {
+            "goal": {
+              "value": "Хотим обсудить партнёрство",
+              "source": "client_report",
+              "evidence": "Хотим обсудить партнёрство",
+              "turn_id": "5c89d92a-cee1-46dd-9d06-e07622e711e7",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "4ed314b7-8061-4e05-9494-77c30c740b36",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.905887+00:00"
+            },
+            {
+              "turn_id": "8e42f01f-f8b1-4ae3-a5ad-cc74d98684e3",
+              "speaker": "client",
+              "text": "Коммерческое предложение",
+              "at": "2026-11-28T08:29:13.909554+00:00"
+            },
+            {
+              "turn_id": "4eb832d6-0297-4118-9c76-68d5ae56e989",
+              "speaker": "assistant",
+              "text": "Расскажите, пожалуйста, суть предложения.",
+              "at": "2026-11-28T08:29:13.920700+00:00"
+            },
+            {
+              "turn_id": "5c89d92a-cee1-46dd-9d06-e07622e711e7",
+              "speaker": "client",
+              "text": "Хотим обсудить партнёрство",
+              "at": "2026-11-28T08:29:13.924474+00:00"
+            },
+            {
+              "turn_id": "66307889-8a11-4443-9507-00b8f49296e5",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: коммерческое предложение; цель — Хотим обсудить партнёрство? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:13.934697+00:00"
+            },
+            {
+              "turn_id": "f1fe4311-3a5c-474d-b523-ab364bef0f59",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:13.942120+00:00"
+            },
+            {
+              "turn_id": "7ca8d92c-f2be-4a6c-829d-238cac7fa056",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для коммерческого отдела. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:13.942167+00:00"
+            }
+          ],
+          "open_questions": [
+            "Уточнить детали и продолжить обслуживание."
+          ],
+          "recommendation": "Уточнить детали и продолжить обслуживание.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 44.67
+    },
+    {
+      "id": "A13",
+      "title": "Неизвестная потребность",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Хмм",
+          "state": "identify_intent",
+          "action": "listen",
+          "text": "Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?"
+        },
+        {
+          "input": "Эээ",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: другой вопрос? Осталось уточнить: Какой вопрос должен решить специалист? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для сотрудника. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "e321d191-69f9-488b-9bc0-0b26616700b6",
+          "call_id": "qa-cb452b5b4c3a4a72b3949cef46e94cd1",
+          "category": "other",
+          "department": "general",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "1035a225-8cd2-43b2-bbe9-a37016e1f65a",
+          "confirmed_at": "2026-11-28T08:29:14.009258+00:00",
+          "created_at": "2026-11-28T08:29:14.009261+00:00",
+          "summary": "другой вопрос",
+          "facts": {},
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "f5b7687d-7c0b-4757-adc0-54dd031b9fe8",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:13.950597+00:00"
+            },
+            {
+              "turn_id": "57071665-7cbb-4d2c-bffd-f521e059a48c",
+              "speaker": "client",
+              "text": "Хмм",
+              "at": "2026-11-28T08:29:13.954600+00:00"
+            },
+            {
+              "turn_id": "3a0a8fda-18ac-4e07-a380-218078ae7513",
+              "speaker": "assistant",
+              "text": "Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?",
+              "at": "2026-11-28T08:29:13.975437+00:00"
+            },
+            {
+              "turn_id": "597ce203-896e-41e7-aaec-f138297f3ac3",
+              "speaker": "client",
+              "text": "Эээ",
+              "at": "2026-11-28T08:29:13.980111+00:00"
+            },
+            {
+              "turn_id": "3d8f76bb-fc08-48e6-8eb8-a876c76ab8b5",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: другой вопрос? Осталось уточнить: Какой вопрос должен решить специалист? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.001684+00:00"
+            },
+            {
+              "turn_id": "6389676a-fa5a-4b99-ac7d-6d1f3995a26a",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.009234+00:00"
+            },
+            {
+              "turn_id": "d68158fe-5dc8-4473-a708-67f062e89d9a",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для сотрудника. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:14.009282+00:00"
+            }
+          ],
+          "open_questions": [
+            "Какой вопрос должен решить специалист?"
+          ],
+          "recommendation": "Какой вопрос должен решить специалист?",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 69.15
+    },
+    {
+      "id": "A14",
+      "title": "Два подтверждённых обращения",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+          "state": "choose_priority",
+          "action": "listen",
+          "text": "У вас несколько вопросов: техническая проблема, подключение. С какого начнём?"
+        },
+        {
+          "input": "С моего",
+          "state": "collect",
+          "action": "listen",
+          "text": "На каких устройствах наблюдается проблема?"
+        },
+        {
+          "input": "На телефоне",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: нестабильное соединение; началось — со вчерашнего дня; на устройствах — телефон? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "after_handoff",
+          "action": "listen",
+          "text": "Обращение сохранено для технической поддержки. Остались вопросы: подключение. Обсудим их сейчас или передать вас специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "collect",
+          "action": "listen",
+          "text": "По какому адресу нужно подключить интернет?"
+        },
+        {
+          "input": "улица Тестовая, дом 12",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "7e99c3d7-1086-4b61-a3ee-2a5f5ab00ba1",
+          "call_id": "qa-2f9c5b9b07264287af3241881d0bf201",
+          "category": "technical",
+          "department": "support",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "9d887980-bb64-4c5d-b53f-e27ac6c3ebc6",
+          "confirmed_at": "2026-11-28T08:29:14.100385+00:00",
+          "created_at": "2026-11-28T08:29:14.100476+00:00",
+          "summary": "техническая проблема — проблема: нестабильное соединение; когда началось: со вчерашнего дня; устройства: телефон",
+          "facts": {
+            "symptom": {
+              "value": "нестабильное соединение",
+              "source": "client_report",
+              "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+              "previous_value": null
+            },
+            "since": {
+              "value": "со вчерашнего дня",
+              "source": "client_report",
+              "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+              "previous_value": null
+            },
+            "devices": {
+              "value": "телефон",
+              "source": "client_report",
+              "evidence": "На телефоне",
+              "turn_id": "bc9b851d-58fc-4cce-946a-18c9165cc265",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [
+            {
+              "category": "connection",
+              "summary": "подключение",
+              "status": "pending",
+              "facts": {}
+            }
+          ],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "008fb3b3-fa82-4462-8d14-a1ff6520326d",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:14.019844+00:00"
+            },
+            {
+              "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+              "speaker": "client",
+              "text": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "at": "2026-11-28T08:29:14.022981+00:00"
+            },
+            {
+              "turn_id": "c0396dab-e1e7-45a9-b3fb-c90fe11db75a",
+              "speaker": "assistant",
+              "text": "У вас несколько вопросов: техническая проблема, подключение. С какого начнём?",
+              "at": "2026-11-28T08:29:14.033358+00:00"
+            },
+            {
+              "turn_id": "00aef858-d2d5-4281-ab14-3612704c7c4b",
+              "speaker": "client",
+              "text": "С моего",
+              "at": "2026-11-28T08:29:14.037234+00:00"
+            },
+            {
+              "turn_id": "fe1fb237-11dc-4385-9413-4698de47598c",
+              "speaker": "assistant",
+              "text": "На каких устройствах наблюдается проблема?",
+              "at": "2026-11-28T08:29:14.047113+00:00"
+            },
+            {
+              "turn_id": "bc9b851d-58fc-4cce-946a-18c9165cc265",
+              "speaker": "client",
+              "text": "На телефоне",
+              "at": "2026-11-28T08:29:14.050652+00:00"
+            },
+            {
+              "turn_id": "b38fa9bd-e407-4a2d-8e17-f94ca93d87f6",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: нестабильное соединение; началось — со вчерашнего дня; на устройствах — телефон? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.060567+00:00"
+            },
+            {
+              "turn_id": "d180dcea-2938-46fe-9bbb-a007feca519e",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.100353+00:00"
+            },
+            {
+              "turn_id": "8839a6ad-5f2c-4048-82ec-d2a5441de315",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для технической поддержки. Остались вопросы: подключение. Обсудим их сейчас или передать вас специалисту?",
+              "at": "2026-11-28T08:29:14.100510+00:00"
+            },
+            {
+              "turn_id": "88836830-d2ae-46f4-bd22-c171c63f58cc",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.105272+00:00"
+            },
+            {
+              "turn_id": "296cde09-500b-4efa-877e-344421c2e468",
+              "speaker": "assistant",
+              "text": "По какому адресу нужно подключить интернет?",
+              "at": "2026-11-28T08:29:14.125754+00:00"
+            },
+            {
+              "turn_id": "35d824b8-3bfd-4f68-b96f-a62e50c19af6",
+              "speaker": "client",
+              "text": "улица Тестовая, дом 12",
+              "at": "2026-11-28T08:29:14.130303+00:00"
+            },
+            {
+              "turn_id": "49f58539-8f9a-4e27-bb7d-a1ee4ec24284",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.139739+00:00"
+            },
+            {
+              "turn_id": "dcb973bc-500e-4572-a04a-e38787f3e745",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.146924+00:00"
+            },
+            {
+              "turn_id": "dcecc3f8-ef22-42d1-89b3-82aceffcd432",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:14.146988+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить состояние линии и уточнить характер сбоя."
+          ],
+          "recommendation": "Проверить состояние линии и уточнить характер сбоя.",
+          "sources": [],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        },
+        {
+          "id": "d44986b0-8a39-4a7c-af77-37cb449c178d",
+          "call_id": "qa-2f9c5b9b07264287af3241881d0bf201",
+          "category": "connection",
+          "department": "sales",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "2508e36b-bd56-42d2-a976-c8b942689178",
+          "confirmed_at": "2026-11-28T08:29:14.146952+00:00",
+          "created_at": "2026-11-28T08:29:14.146955+00:00",
+          "summary": "подключение — адрес: улица Тестовая, дом 12",
+          "facts": {
+            "address": {
+              "value": "улица Тестовая, дом 12",
+              "source": "client_report",
+              "evidence": "улица Тестовая, дом 12",
+              "turn_id": "35d824b8-3bfd-4f68-b96f-a62e50c19af6",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [
+            {
+              "category": "technical",
+              "summary": "техническая проблема — проблема: нестабильное соединение; когда началось: со вчерашнего дня; устройства: телефон",
+              "status": "handed_off",
+              "facts": {
+                "symptom": {
+                  "value": "нестабильное соединение",
+                  "source": "client_report",
+                  "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+                  "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+                  "previous_value": null
+                },
+                "since": {
+                  "value": "со вчерашнего дня",
+                  "source": "client_report",
+                  "evidence": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+                  "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+                  "previous_value": null
+                },
+                "devices": {
+                  "value": "телефон",
+                  "source": "client_report",
+                  "evidence": "На телефоне",
+                  "turn_id": "bc9b851d-58fc-4cce-946a-18c9165cc265",
+                  "previous_value": null
+                }
+              }
+            }
+          ],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "008fb3b3-fa82-4462-8d14-a1ff6520326d",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:14.019844+00:00"
+            },
+            {
+              "turn_id": "409a1f6a-52f6-46c1-963d-cda39d29494c",
+              "speaker": "client",
+              "text": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+              "at": "2026-11-28T08:29:14.022981+00:00"
+            },
+            {
+              "turn_id": "c0396dab-e1e7-45a9-b3fb-c90fe11db75a",
+              "speaker": "assistant",
+              "text": "У вас несколько вопросов: техническая проблема, подключение. С какого начнём?",
+              "at": "2026-11-28T08:29:14.033358+00:00"
+            },
+            {
+              "turn_id": "00aef858-d2d5-4281-ab14-3612704c7c4b",
+              "speaker": "client",
+              "text": "С моего",
+              "at": "2026-11-28T08:29:14.037234+00:00"
+            },
+            {
+              "turn_id": "fe1fb237-11dc-4385-9413-4698de47598c",
+              "speaker": "assistant",
+              "text": "На каких устройствах наблюдается проблема?",
+              "at": "2026-11-28T08:29:14.047113+00:00"
+            },
+            {
+              "turn_id": "bc9b851d-58fc-4cce-946a-18c9165cc265",
+              "speaker": "client",
+              "text": "На телефоне",
+              "at": "2026-11-28T08:29:14.050652+00:00"
+            },
+            {
+              "turn_id": "b38fa9bd-e407-4a2d-8e17-f94ca93d87f6",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: нестабильное соединение; началось — со вчерашнего дня; на устройствах — телефон? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.060567+00:00"
+            },
+            {
+              "turn_id": "d180dcea-2938-46fe-9bbb-a007feca519e",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.100353+00:00"
+            },
+            {
+              "turn_id": "8839a6ad-5f2c-4048-82ec-d2a5441de315",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для технической поддержки. Остались вопросы: подключение. Обсудим их сейчас или передать вас специалисту?",
+              "at": "2026-11-28T08:29:14.100510+00:00"
+            },
+            {
+              "turn_id": "88836830-d2ae-46f4-bd22-c171c63f58cc",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.105272+00:00"
+            },
+            {
+              "turn_id": "296cde09-500b-4efa-877e-344421c2e468",
+              "speaker": "assistant",
+              "text": "По какому адресу нужно подключить интернет?",
+              "at": "2026-11-28T08:29:14.125754+00:00"
+            },
+            {
+              "turn_id": "35d824b8-3bfd-4f68-b96f-a62e50c19af6",
+              "speaker": "client",
+              "text": "улица Тестовая, дом 12",
+              "at": "2026-11-28T08:29:14.130303+00:00"
+            },
+            {
+              "turn_id": "49f58539-8f9a-4e27-bb7d-a1ee4ec24284",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.139739+00:00"
+            },
+            {
+              "turn_id": "dcb973bc-500e-4572-a04a-e38787f3e745",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.146924+00:00"
+            },
+            {
+              "turn_id": "dcecc3f8-ef22-42d1-89b3-82aceffcd432",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:14.146988+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить техническую возможность подключения по адресу."
+          ],
+          "recommendation": "Проверить техническую возможность подключения по адресу.",
+          "sources": [
+            "https://skynet.ru/order/"
+          ],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "address_check": {
+            "address": "улица Тестовая, дом 12",
+            "availability": "available",
+            "max_speed_mbps": 1000,
+            "source": "demo_internal_api",
+            "synthetic": true
+          },
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 137.27
+    },
+    {
+      "id": "A15",
+      "title": "Неподтверждённое исправление адреса",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Хочу подключить интернет",
+          "state": "collect",
+          "action": "listen",
+          "text": "По какому адресу нужно подключить интернет?"
+        },
+        {
+          "input": "улица Тестовая, дом 12",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Нет, дом 12А",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Тестовая, дом 12А? Передать это обращение специалисту?"
+        },
+        {
+          "input": "call.ended",
+          "state": "ended",
+          "action": "end",
+          "text": ""
+        }
+      ],
+      "cards": [],
+      "drafts": [
+        "connection"
+      ],
+      "ms": 61.57
+    },
+    {
+      "id": "A16",
+      "title": "Недоступный адрес — не обещать подключение",
+      "pass": true,
+      "trace": [
+        {
+          "input": "Хочу подключить интернет",
+          "state": "collect",
+          "action": "listen",
+          "text": "По какому адресу нужно подключить интернет?"
+        },
+        {
+          "input": "улица Демонстрационная, дом 5",
+          "state": "confirm",
+          "action": "listen",
+          "text": "Правильно понимаю: подключение; адрес — улица Демонстрационная, дом 5? Передать это обращение специалисту?"
+        },
+        {
+          "input": "Да",
+          "state": "handoff_ready",
+          "action": "handoff_ready",
+          "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту."
+        }
+      ],
+      "cards": [
+        {
+          "id": "1324297c-5be3-4a43-a2a4-94d41edd560d",
+          "call_id": "qa-035671dbfc374dcebd9067cfa3a6107a",
+          "category": "connection",
+          "department": "sales",
+          "status": "waiting_employee",
+          "confirmation_status": "confirmed",
+          "confirmation_id": "97ab83d0-d562-4f73-8235-df37fb6e2a14",
+          "confirmed_at": "2026-11-28T08:29:14.254396+00:00",
+          "created_at": "2026-11-28T08:29:14.254399+00:00",
+          "summary": "подключение — адрес: улица Демонстрационная, дом 5",
+          "facts": {
+            "address": {
+              "value": "улица Демонстрационная, дом 5",
+              "source": "client_report",
+              "evidence": "улица Демонстрационная, дом 5",
+              "turn_id": "4d41fbef-88ae-415f-811c-701922f8b7ac",
+              "previous_value": null
+            }
+          },
+          "secondary_needs": [],
+          "priority": "normal",
+          "priority_evidence": null,
+          "identity_status": "unverified",
+          "transcript": [
+            {
+              "turn_id": "7218cb8e-1bc4-4422-be9c-802510e14629",
+              "speaker": "assistant",
+              "text": "Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?",
+              "at": "2026-11-28T08:29:14.218623+00:00"
+            },
+            {
+              "turn_id": "5c1e4547-d6c0-4755-b7a3-7803aae3165e",
+              "speaker": "client",
+              "text": "Хочу подключить интернет",
+              "at": "2026-11-28T08:29:14.222563+00:00"
+            },
+            {
+              "turn_id": "bc981a09-24a4-49dd-a922-39e8e39c731e",
+              "speaker": "assistant",
+              "text": "По какому адресу нужно подключить интернет?",
+              "at": "2026-11-28T08:29:14.232754+00:00"
+            },
+            {
+              "turn_id": "4d41fbef-88ae-415f-811c-701922f8b7ac",
+              "speaker": "client",
+              "text": "улица Демонстрационная, дом 5",
+              "at": "2026-11-28T08:29:14.236341+00:00"
+            },
+            {
+              "turn_id": "56318fb2-f06e-476d-851f-febf127761a2",
+              "speaker": "assistant",
+              "text": "Правильно понимаю: подключение; адрес — улица Демонстрационная, дом 5? Передать это обращение специалисту?",
+              "at": "2026-11-28T08:29:14.245369+00:00"
+            },
+            {
+              "turn_id": "6cd9bf2e-381e-48f0-a090-27e385f9f9ab",
+              "speaker": "client",
+              "text": "Да",
+              "at": "2026-11-28T08:29:14.254345+00:00"
+            },
+            {
+              "turn_id": "c13f2be6-c500-404e-b004-4259d72b5834",
+              "speaker": "assistant",
+              "text": "Обращение сохранено для отдела подключения. Карточка готова к передаче специалисту.",
+              "at": "2026-11-28T08:29:14.254434+00:00"
+            }
+          ],
+          "open_questions": [
+            "Проверить техническую возможность подключения по адресу."
+          ],
+          "recommendation": "Проверить техническую возможность подключения по адресу.",
+          "sources": [
+            "https://skynet.ru/order/"
+          ],
+          "status_history": [],
+          "reviews": [],
+          "knowledge_refs": [],
+          "customer": null,
+          "contract": null,
+          "internal_facts": {},
+          "callback": null,
+          "employee_transcript": [],
+          "address_check": {
+            "address": "улица Демонстрационная, дом 5",
+            "availability": "unavailable",
+            "max_speed_mbps": null,
+            "source": "demo_internal_api",
+            "synthetic": true
+          },
+          "call_state": "handoff_ready",
+          "call_ended_at": null,
+          "handoff": {
+            "status": "ready"
+          }
+        }
+      ],
+      "drafts": [],
+      "ms": 45.58
+    }
+  ]
+}

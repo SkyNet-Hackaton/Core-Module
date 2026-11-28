@@ -1,0 +1,512 @@
+[
+  {
+    "id": "A01",
+    "title": "Деньги дошли (официальный кейс)",
+    "turns": [
+      {
+        "text": "После оплаты опять нет интернета",
+        "state": "collect",
+        "contains": "Платёж"
+      },
+      {
+        "text": "Ага, деньги на месте. Но ни телефон, ни ноутбук не грузят",
+        "state": "confirm",
+        "contains": "платёж зачислен"
+      },
+      {
+        "text": "Да, всё верно",
+        "state": "handoff_ready",
+        "contains": "технической поддержки"
+      }
+    ],
+    "cards": [
+      {
+        "category": "technical",
+        "department": "support",
+        "facts": {
+          "devices": "телефон, ноутбук"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": "Платёж — со слов клиента; не отдельная подтверждённая заявка."
+  },
+  {
+    "id": "A02",
+    "title": "Две квартиры (официальный кейс)",
+    "turns": [
+      {
+        "text": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+        "state": "choose_priority",
+        "contains": "С какого"
+      },
+      {
+        "text": "С моего, у меня через час встреча",
+        "state": "collect",
+        "contains": "устройствах"
+      },
+      {
+        "text": "На телефоне и ноутбуке",
+        "state": "confirm",
+        "contains": "через час"
+      },
+      {
+        "text": "Да",
+        "state": "after_handoff",
+        "contains": "подключение"
+      },
+      {
+        "text": "Нет, спасибо",
+        "state": "handoff_ready",
+        "contains": "Карточка"
+      },
+      {
+        "event": "call.ended",
+        "state": "ended",
+        "action": "end"
+      }
+    ],
+    "cards": [
+      {
+        "category": "technical",
+        "department": "support",
+        "facts": {
+          "devices": "телефон, ноутбук"
+        },
+        "priority": "high"
+      }
+    ],
+    "drafts": [
+      "connection"
+    ],
+    "note": ""
+  },
+  {
+    "id": "A03",
+    "title": "Платёж не зачислен",
+    "turns": [
+      {
+        "text": "Не прошел платеж",
+        "state": "confirm",
+        "contains": "не зачислен"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "платежам"
+      }
+    ],
+    "cards": [
+      {
+        "category": "billing",
+        "department": "billing",
+        "facts": {
+          "payment_status": "не зачислен"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A04",
+    "title": "Исправление номера дома",
+    "turns": [
+      {
+        "text": "Хочу подключить интернет",
+        "state": "collect",
+        "contains": "адресу"
+      },
+      {
+        "text": "улица Тестовая, дом 12",
+        "state": "confirm",
+        "contains": "дом 12"
+      },
+      {
+        "text": "Нет, дом 12А",
+        "state": "confirm",
+        "contains": "12А"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "подключения"
+      }
+    ],
+    "cards": [
+      {
+        "category": "connection",
+        "department": "sales",
+        "facts": {
+          "address": "улица Тестовая, дом 12А"
+        },
+        "max_speed_mbps": 100
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A05",
+    "title": "Обрыв до согласия",
+    "turns": [
+      {
+        "text": "Нет интернета на телефоне",
+        "state": "confirm",
+        "contains": "Передать"
+      },
+      {
+        "event": "call.ended",
+        "state": "ended",
+        "action": "end"
+      }
+    ],
+    "cards": [],
+    "drafts": [
+      "technical"
+    ],
+    "note": ""
+  },
+  {
+    "id": "A06",
+    "title": "Явная отмена",
+    "turns": [
+      {
+        "text": "Нет интернета на телефоне",
+        "state": "confirm",
+        "contains": "Передать"
+      },
+      {
+        "text": "Не создавайте заявку",
+        "state": "identify_intent",
+        "contains": "не буду"
+      },
+      {
+        "event": "call.ended",
+        "state": "ended",
+        "action": "end"
+      }
+    ],
+    "cards": [],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A07",
+    "title": "Запрос живого оператора",
+    "turns": [
+      {
+        "text": "Соедините с оператором",
+        "state": "confirm",
+        "contains": "Передать"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "сотрудника"
+      }
+    ],
+    "cards": [
+      {
+        "category": "operator",
+        "department": "general",
+        "facts": {}
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A08",
+    "title": "Справочный ответ без карточки",
+    "turns": [
+      {
+        "text": "Как оплатить интернет?",
+        "state": "answer_followup",
+        "contains": "Способы оплаты"
+      },
+      {
+        "text": "Да",
+        "state": "ended",
+        "contains": "До свидания"
+      }
+    ],
+    "cards": [],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A09",
+    "title": "Два безрезультатных уточнения",
+    "turns": [
+      {
+        "text": "Вопрос по оплате",
+        "state": "collect",
+        "contains": "Платёж"
+      },
+      {
+        "text": "Не знаю",
+        "state": "collect",
+        "contains": "Платёж"
+      },
+      {
+        "text": "Не знаю",
+        "state": "confirm",
+        "contains": "Осталось уточнить"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "платежам"
+      }
+    ],
+    "cards": [
+      {
+        "category": "billing",
+        "department": "billing",
+        "facts": {
+          "payment_status": "неизвестно"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A10",
+    "title": "Перебивание при подтверждении",
+    "turns": [
+      {
+        "text": "Нет интернета на телефоне",
+        "state": "confirm",
+        "contains": "Передать"
+      },
+      {
+        "event": "speech.interrupted",
+        "state": "collect",
+        "action": "stop_tts"
+      },
+      {
+        "text": "Да",
+        "state": "confirm",
+        "contains": "Передать"
+      },
+      {
+        "event": "call.ended",
+        "state": "ended",
+        "action": "end"
+      }
+    ],
+    "cards": [],
+    "drafts": [
+      "technical"
+    ],
+    "note": "Старое согласие не создаёт карточку; требуется новое подтверждение."
+  },
+  {
+    "id": "A11",
+    "title": "Оборудование",
+    "turns": [
+      {
+        "text": "Вопрос по оборудованию",
+        "state": "collect",
+        "contains": "оборудованию"
+      },
+      {
+        "text": "Нужна настройка Wi-Fi",
+        "state": "confirm",
+        "contains": "настройка"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "технической поддержки"
+      }
+    ],
+    "cards": [
+      {
+        "category": "equipment",
+        "department": "support",
+        "facts": {
+          "goal": "Нужна настройка Wi-Fi"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A12",
+    "title": "Коммерческое предложение",
+    "turns": [
+      {
+        "text": "Коммерческое предложение",
+        "state": "collect",
+        "contains": "суть предложения"
+      },
+      {
+        "text": "Хотим обсудить партнёрство",
+        "state": "confirm",
+        "contains": "партнёрство"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "коммерческого отдела"
+      }
+    ],
+    "cards": [
+      {
+        "category": "commercial",
+        "department": "business",
+        "facts": {
+          "goal": "Хотим обсудить партнёрство"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A13",
+    "title": "Неизвестная потребность",
+    "turns": [
+      {
+        "text": "Хмм",
+        "state": "identify_intent",
+        "contains": "Уточните"
+      },
+      {
+        "text": "Эээ",
+        "state": "confirm",
+        "contains": "Осталось уточнить"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "сотрудника"
+      }
+    ],
+    "cards": [
+      {
+        "category": "other",
+        "department": "general",
+        "facts": {}
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A14",
+    "title": "Два подтверждённых обращения",
+    "turns": [
+      {
+        "text": "Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает",
+        "state": "choose_priority"
+      },
+      {
+        "text": "С моего",
+        "state": "collect"
+      },
+      {
+        "text": "На телефоне",
+        "state": "confirm"
+      },
+      {
+        "text": "Да",
+        "state": "after_handoff"
+      },
+      {
+        "text": "Да",
+        "state": "collect"
+      },
+      {
+        "text": "улица Тестовая, дом 12",
+        "state": "confirm"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready"
+      }
+    ],
+    "cards": [
+      {
+        "category": "technical",
+        "department": "support",
+        "facts": {
+          "devices": "телефон"
+        }
+      },
+      {
+        "category": "connection",
+        "department": "sales",
+        "facts": {
+          "address": "улица Тестовая, дом 12"
+        }
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  },
+  {
+    "id": "A15",
+    "title": "Неподтверждённое исправление адреса",
+    "turns": [
+      {
+        "text": "Хочу подключить интернет",
+        "state": "collect"
+      },
+      {
+        "text": "улица Тестовая, дом 12",
+        "state": "confirm"
+      },
+      {
+        "text": "Нет, дом 12А",
+        "state": "confirm",
+        "contains": "12А"
+      },
+      {
+        "event": "call.ended",
+        "state": "ended",
+        "action": "end"
+      }
+    ],
+    "cards": [],
+    "drafts": [
+      "connection"
+    ],
+    "note": ""
+  },
+  {
+    "id": "A16",
+    "title": "Недоступный адрес — не обещать подключение",
+    "turns": [
+      {
+        "text": "Хочу подключить интернет",
+        "state": "collect"
+      },
+      {
+        "text": "улица Демонстрационная, дом 5",
+        "state": "confirm"
+      },
+      {
+        "text": "Да",
+        "state": "handoff_ready",
+        "contains": "подключения"
+      }
+    ],
+    "cards": [
+      {
+        "category": "connection",
+        "department": "sales",
+        "facts": {
+          "address": "улица Демонстрационная, дом 5"
+        },
+        "availability": "unavailable"
+      }
+    ],
+    "drafts": [],
+    "note": ""
+  }
+]

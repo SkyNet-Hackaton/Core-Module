@@ -6,3 +6,6 @@ __pycache__/
 *.db
 *.db-*
 .pytest_cache/
+
+# Local QA reports
+/qa-*.json

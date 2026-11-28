@@ -1,0 +1,103 @@
+{
+  "mode": "in_process_mock",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "DelayedAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "delay_ms_per_analysis": 0,
+  "runs": [
+    {
+      "workers": 1,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.153,
+      "calls_per_second": 157.13,
+      "all_events_ms": {
+        "mean": 1.56,
+        "p50": 1.5,
+        "p95": 2.15,
+        "max": 3.32
+      },
+      "first_speech_ms": {
+        "mean": 1.73,
+        "p50": 1.69,
+        "p95": 2.15,
+        "max": 3.32
+      },
+      "errors": []
+    },
+    {
+      "workers": 5,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.184,
+      "calls_per_second": 130.45,
+      "all_events_ms": {
+        "mean": 9.14,
+        "p50": 9.16,
+        "p95": 12.93,
+        "max": 15.87
+      },
+      "first_speech_ms": {
+        "mean": 9.03,
+        "p50": 9.13,
+        "p95": 10.44,
+        "max": 10.64
+      },
+      "errors": []
+    },
+    {
+      "workers": 10,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.2,
+      "calls_per_second": 120.03,
+      "all_events_ms": {
+        "mean": 18.28,
+        "p50": 19.43,
+        "p95": 24.16,
+        "max": 32.43
+      },
+      "first_speech_ms": {
+        "mean": 18.06,
+        "p50": 19.64,
+        "p95": 21.62,
+        "max": 32.43
+      },
+      "errors": []
+    },
+    {
+      "workers": 20,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.246,
+      "calls_per_second": 97.49,
+      "all_events_ms": {
+        "mean": 43.06,
+        "p50": 42.61,
+        "p95": 104.82,
+        "max": 128.3
+      },
+      "first_speech_ms": {
+        "mean": 58.36,
+        "p50": 52.5,
+        "p95": 112.24,
+        "max": 128.3
+      },
+      "errors": []
+    }
+  ]
+}

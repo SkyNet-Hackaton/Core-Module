@@ -1,0 +1,103 @@
+{
+  "mode": "external_http",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "HTTPAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "delay_ms_per_analysis": null,
+  "runs": [
+    {
+      "workers": 1,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.664,
+      "calls_per_second": 36.16,
+      "all_events_ms": {
+        "mean": 6.87,
+        "p50": 4.12,
+        "p95": 15.67,
+        "max": 30.83
+      },
+      "first_speech_ms": {
+        "mean": 15.28,
+        "p50": 14.38,
+        "p95": 17.03,
+        "max": 30.83
+      },
+      "errors": []
+    },
+    {
+      "workers": 5,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.645,
+      "calls_per_second": 37.23,
+      "all_events_ms": {
+        "mean": 31.87,
+        "p50": 27.75,
+        "p95": 64.26,
+        "max": 83.53
+      },
+      "first_speech_ms": {
+        "mean": 48.79,
+        "p50": 46.56,
+        "p95": 71.22,
+        "max": 83.53
+      },
+      "errors": []
+    },
+    {
+      "workers": 10,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.607,
+      "calls_per_second": 39.56,
+      "all_events_ms": {
+        "mean": 56.59,
+        "p50": 44.44,
+        "p95": 122.1,
+        "max": 139.85
+      },
+      "first_speech_ms": {
+        "mean": 79.64,
+        "p50": 74.2,
+        "p95": 129.49,
+        "max": 139.85
+      },
+      "errors": []
+    },
+    {
+      "workers": 20,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 0.682,
+      "calls_per_second": 35.21,
+      "all_events_ms": {
+        "mean": 116.55,
+        "p50": 91.04,
+        "p95": 244.29,
+        "max": 266.77
+      },
+      "first_speech_ms": {
+        "mean": 159.7,
+        "p50": 156.11,
+        "p95": 256.49,
+        "max": 266.77
+      },
+      "errors": []
+    }
+  ]
+}

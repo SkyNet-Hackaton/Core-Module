@@ -1,0 +1,103 @@
+{
+  "mode": "in_process_mock",
+  "health": {
+    "status": "ok",
+    "ai_adapter": "DelayedAI",
+    "thresholds": {
+      "high": 0.9,
+      "low": 0.6
+    },
+    "data": "synthetic_demo"
+  },
+  "delay_ms_per_analysis": 100,
+  "runs": [
+    {
+      "workers": 1,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 2.69,
+      "calls_per_second": 8.92,
+      "all_events_ms": {
+        "mean": 27.97,
+        "p50": 2.19,
+        "p95": 104.14,
+        "max": 136.22
+      },
+      "first_speech_ms": {
+        "mean": 104.92,
+        "p50": 103.03,
+        "p95": 113.99,
+        "max": 136.22
+      },
+      "errors": []
+    },
+    {
+      "workers": 5,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 2.588,
+      "calls_per_second": 9.27,
+      "all_events_ms": {
+        "mean": 130.14,
+        "p50": 107.24,
+        "p95": 410.22,
+        "max": 511.11
+      },
+      "first_speech_ms": {
+        "mean": 283.52,
+        "p50": 307.25,
+        "p95": 411.05,
+        "max": 511.11
+      },
+      "errors": []
+    },
+    {
+      "workers": 10,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 2.604,
+      "calls_per_second": 9.22,
+      "all_events_ms": {
+        "mean": 243.36,
+        "p50": 119.28,
+        "p95": 822.67,
+        "max": 925.62
+      },
+      "first_speech_ms": {
+        "mean": 490.55,
+        "p50": 424.75,
+        "p95": 920.73,
+        "max": 925.62
+      },
+      "errors": []
+    },
+    {
+      "workers": 20,
+      "calls": 24,
+      "completed": 24,
+      "events": 96,
+      "cards": 24,
+      "seconds": 2.61,
+      "calls_per_second": 9.19,
+      "all_events_ms": {
+        "mean": 466.91,
+        "p50": 208.16,
+        "p95": 1543.37,
+        "max": 1644.31
+      },
+      "first_speech_ms": {
+        "mean": 890.94,
+        "p50": 838.63,
+        "p95": 1642.93,
+        "max": 1644.31
+      },
+      "errors": []
+    }
+  ]
+}
