@@ -5,7 +5,7 @@ from .policy import redact,wants_employee,urgent,BASE_POLICIES
 from .knowledge import approved_ids,card_sources
 from .guides import allowed_guide
 from .internal import normalize_address
-from .config import HIGH,LOW,ACCEPT,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS,FOLLOWUPS
+from .config import HIGH,LOW,ACCEPT,LLM_FIRST,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS,FOLLOWUPS
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return str(uuid4())
@@ -97,7 +97,8 @@ class Engine:
             if (not address or normalize_address(address)==normalize_address(snapshot['contract']['address'])) and (not contract or contract.strip().casefold()==snapshot['contract']['id'].casefold()):
                 ctx['verified_context']={'scope':'verified_caller_contract','facts':{k:{'value':v['value'],'source':v['source']} for k,v in snapshot['internal_facts'].items()}}
         actions=['clarify','collect','answer','handoff'] if s['state']!='confirm' else ['clarify','collect']
-        for mode, threshold in [('jev',ACCEPT),('llm',LOW)]:
+        passes=[('llm',LOW),('jev',ACCEPT)] if LLM_FIRST else [('jev',ACCEPT),('llm',LOW)]
+        for mode, threshold in passes:
             try:
                 a=self.ai.analyze(text,ctx,mode,actions)
                 s['decisions'].append({'mode':mode,'confidence':a.confidence,'action_confidence':a.action_confidence,'proposal':a.action})
