@@ -1,7 +1,11 @@
-import os,json,sqlite3,threading,hashlib
+import os,json,sqlite3,threading,hashlib,hmac
+from datetime import datetime,timezone
 from contextlib import contextmanager, asynccontextmanager
-from fastapi import FastAPI,HTTPException
-from .models import VoiceEvent,StatusUpdate,Review,RuleDraft
+from fastapi import FastAPI,HTTPException,Header
+from fastapi.middleware.cors import CORSMiddleware
+from .models import VoiceEvent,StatusUpdate,Review,RuleDraft,DemoVerification,CallbackSchedule,EmployeeTurn
+from .internal import DemoInternalSystems
+from .knowledge import catalog
 from .engine import Engine,uid,now
 from .policy import redact
 from .adapters import build_ai
@@ -22,8 +26,10 @@ class Store:
         self.db.execute('INSERT INTO records VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET body=excluded.body',(k,i,json.dumps(v,ensure_ascii=False)))
     def all(self,k): return [json.loads(r[0]) for r in self.db.execute('SELECT body FROM records WHERE kind=? ORDER BY rowid',(k,))]
 
-def create_app(path=None,ai=None):
-    engine=Engine(ai or build_ai())
+def create_app(path=None,ai=None,identity_token=None):
+    internal=DemoInternalSystems()
+    engine=Engine(ai or build_ai(),internal)
+    token=identity_token if identity_token is not None else os.getenv("DEMO_IDENTITY_TOKEN", "")
     store=None
     @asynccontextmanager
     async def lifespan(app):
@@ -32,7 +38,10 @@ def create_app(path=None,ai=None):
         try: yield
         finally:
             store.close();store=None
-    app=FastAPI(title='SkyNet Core Module',version='0.2.0',lifespan=lifespan)
+    app=FastAPI(title='SkyNet Core Module',version='0.3.0',lifespan=lifespan)
+    origins=[x.strip() for x in os.getenv('CORE_CORS_ORIGINS','').split(',') if x.strip()]
+    if origins:
+        app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=['GET','POST','PATCH'],allow_headers=['Content-Type','X-Demo-Identity-Token'])
     def required(k,i):
         v=store.get(k,i)
         if v is None: raise HTTPException(404,f'{k} not found')
@@ -41,11 +50,13 @@ def create_app(path=None,ai=None):
     def health(): return {'status':'ok','ai_adapter':type(engine.ai).__name__,'thresholds':{'high':HIGH,'low':LOW},'data':'synthetic_demo'}
     @app.post('/v1/voice/events')
     def events(event:VoiceEvent):
+        if event.caller_phone is not None and event.type!='call.started': raise HTTPException(422,'caller_phone only accepted on call.started')
         if event.type=='speech.final' and not (event.text and event.text.strip()): raise HTTPException(422,'speech.final requires text')
         with store.transaction():
             existing=store.get('event',event.event_id)
             payload=event.model_dump(exclude_none=True)
             fingerprint=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+            payload.pop('caller_phone',None) # no raw caller ID in the event log
             if 'text' in payload: payload['text']=redact(payload['text'])
             if existing:
                 if (existing.get('fingerprint') != fingerprint if 'fingerprint' in existing else {k:v for k,v in existing['payload'].items() if v is not None}!=payload): raise HTTPException(409,'event_id reused with different payload')
@@ -74,7 +85,28 @@ def create_app(path=None,ai=None):
             return response
     @app.get('/v1/calls/{call_id}')
     def session(call_id:str):
-        with store.transaction(): return required('session',call_id)
+        with store.transaction():
+            s=required('session',call_id);s.pop('candidate_contract_ids',None);return s
+    @app.post('/v1/demo/calls/{call_id}/verify')
+    def verify(call_id:str,body:DemoVerification,x_demo_identity_token:str|None=Header(default=None)):
+        # In production this must be replaced by a trusted identity service.
+        if not token: raise HTTPException(503,'demo verifier disabled')
+        if not x_demo_identity_token or not hmac.compare_digest(token,x_demo_identity_token): raise HTTPException(403,'demo verifier token required')
+        with store.transaction():
+            s=required('session',call_id)
+            if s['state'] not in ('identify_intent','collect','choose_priority') or s['request_ids'] or s.get('identity_status')=='verified':
+                raise HTTPException(409,'verification only before confirmation or handoff')
+            if body.contract_id not in s.get('candidate_contract_ids',[]): raise HTTPException(403,'contract outside caller match')
+            s['verified_snapshot']=internal.verified_snapshot(body.contract_id)
+            s['identity_status']='verified';s['identity'].update(method='trusted_demo_event',verified_at=now(),synthetic=True)
+            store.put('session',call_id,s)
+            return {'call_id':call_id,'identity_status':'verified','method':'trusted_demo_event','synthetic':True}
+    @app.get('/v1/demo/availability')
+    def availability(address:str):
+        if not address.strip() or len(address)>500: raise HTTPException(422,'invalid address')
+        return internal.availability(address)
+    @app.get('/v1/knowledge/catalog')
+    def knowledge_catalog(): return catalog()
     @app.get('/v1/crm/requests')
     def requests(department:str|None=None,status:str|None=None):
         with store.transaction(): return [r for r in store.all('request') if (not department or r['department']==department) and (not status or r['status']==status)]
@@ -90,13 +122,39 @@ def create_app(path=None,ai=None):
         with store.transaction():
             r=required('request',request_id)
             if update.status not in transitions.get(r['status'],set()): raise HTTPException(409,'invalid status transition')
-            r['status_history'].append({'from':r['status'],'to':update.status,'note':update.note,'at':now()});r['status']=update.status;store.put('request',request_id,r);return r
+            r['status_history'].append({'from':r['status'],'to':update.status,'note':redact(update.note),'at':now()});r['status']=update.status
+            if r.get('callback',{} ) and r['callback']['status']=='scheduled' and update.status!='waiting_callback':
+                r['callback']['status']='cancelled' if update.status=='cancelled' else 'closed';r['callback']['closed_at']=now()
+            store.put('request',request_id,r);return r
+    @app.post('/v1/crm/requests/{request_id}/callback')
+    def schedule_callback(request_id:str,body:CallbackSchedule):
+        dt=body.scheduled_at
+        if dt.tzinfo is None or dt.utcoffset() is None or dt<=datetime.now(timezone.utc): raise HTTPException(422,'future timestamp with UTC offset required')
+        with store.transaction():
+            r=required('request',request_id)
+            if r['status'] not in ('waiting_employee','in_progress','waiting_resolution','waiting_callback'): raise HTTPException(409,'request is closed')
+            r['status_history'].append({'from':r['status'],'to':'waiting_callback','note':redact(body.note),'at':now()})
+            r['status']='waiting_callback';r['callback']={'scheduled_at':dt.astimezone(timezone.utc).isoformat(),'note':redact(body.note),'created_at':now(),'status':'scheduled'}
+            store.put('request',request_id,r);return r
+    @app.post('/v1/crm/requests/{request_id}/employee-turns')
+    def employee_turn(request_id:str,body:EmployeeTurn):
+        with store.transaction():
+            r=required('request',request_id);turns=r.setdefault('employee_transcript',[])
+            fingerprint=hashlib.sha256(json.dumps(body.model_dump(),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+            key=f'{request_id}:{body.event_id}';existing=store.get('employee_event',key)
+            if existing:
+                if existing['fingerprint']!=fingerprint: raise HTTPException(409,'event_id reused with different payload')
+                return existing['turn']
+            if r['status']!='in_progress': raise HTTPException(409,'take request in progress first')
+            if not body.text.strip(): raise HTTPException(422,'empty employee turn')
+            turn={'turn_id':uid(),'speaker':body.speaker,'text':redact(body.text),'at':now()}
+            turns.append(turn);store.put('request',request_id,r);store.put('employee_event',key,{'fingerprint':fingerprint,'turn':turn});return turn
     @app.post('/v1/crm/requests/{request_id}/reviews')
     def review(request_id:str,body:Review):
         with store.transaction():
             r=required('request',request_id)
-            if body.turn_id and body.turn_id not in [t['turn_id'] for t in r['transcript']]: raise HTTPException(422,'unknown turn')
-            v={'id':uid(),'request_id':request_id,**body.model_dump(),'at':now()};r['reviews'].append(v);store.put('request',request_id,r);store.put('review',v['id'],v);return v
+            if body.turn_id and body.turn_id not in [t['turn_id'] for t in r['transcript']+r.get('employee_transcript',[])]: raise HTTPException(422,'unknown turn')
+            v={'id':uid(),'request_id':request_id,**body.model_dump(),'comment':redact(body.comment),'at':now()};r['reviews'].append(v);store.put('request',request_id,r);store.put('review',v['id'],v);return v
     @app.get('/v1/crm/stats')
     def stats():
         with store.transaction():

@@ -19,8 +19,21 @@ test_rule_retirement_snapshot (test_extended.ExtendedTests.test_rule_retirement_
 test_secret_not_in_db (test_extended.ExtendedTests.test_secret_not_in_db) ... ok
 test_static_answer_no_ticket (test_extended.ExtendedTests.test_static_answer_no_ticket) ... ok
 test_unknown_payment_bounded (test_extended.ExtendedTests.test_unknown_payment_bounded) ... ok
+test_ai_context_has_no_identity_values (test_integration_v03.IntegrationTests.test_ai_context_has_no_identity_values) ... ok
+test_ambiguous_contract_and_wrong_scope (test_integration_v03.IntegrationTests.test_ambiguous_contract_and_wrong_scope) ... ok
+test_callback_and_employee_quality_lifecycle (test_integration_v03.IntegrationTests.test_callback_and_employee_quality_lifecycle) ... ok
+test_caller_phone_only_on_start (test_integration_v03.IntegrationTests.test_caller_phone_only_on_start) ... ok
+test_connection_not_linked_to_caller_contract (test_integration_v03.IntegrationTests.test_connection_not_linked_to_caller_contract) ... ok
+test_invalid_token_and_late_verification (test_integration_v03.IntegrationTests.test_invalid_token_and_late_verification) ... ok
+test_match_is_not_verification (test_integration_v03.IntegrationTests.test_match_is_not_verification) ... ok
+test_rag_reference_allowlist (test_integration_v03.IntegrationTests.test_rag_reference_allowlist) ... ok
+test_unknown_caller_can_still_submit (test_integration_v03.IntegrationTests.test_unknown_caller_can_still_submit) ... ok
+test_unrecognized_address_unknown (test_integration_v03.IntegrationTests.test_unrecognized_address_unknown) ... ok
+test_verified_caller_different_address_not_linked (test_integration_v03.IntegrationTests.test_verified_caller_different_address_not_linked) ... ok
+test_verified_context_separate_from_customer_report (test_integration_v03.IntegrationTests.test_verified_context_separate_from_customer_report) ... ok
+test_verifier_disabled_by_default (test_integration_v03.IntegrationTests.test_verifier_disabled_by_default) ... ok
 
 ----------------------------------------------------------------------
-Ran 21 tests in 0.523s
+Ran 34 tests in 0.928s
 
 OK

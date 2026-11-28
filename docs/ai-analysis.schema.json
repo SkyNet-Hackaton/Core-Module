@@ -141,6 +141,14 @@
       ],
       "default": null,
       "title": "Suggested Reply"
+    },
+    "source_ids": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Source Ids",
+      "type": "array"
     }
   },
   "required": [

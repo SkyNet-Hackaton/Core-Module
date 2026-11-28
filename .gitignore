@@ -2,3 +2,7 @@
 __pycache__/
 *.sqlite3
 .env
+*.sqlite3-*
+*.db
+*.db-*
+.pytest_cache/

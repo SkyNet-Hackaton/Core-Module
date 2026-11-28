@@ -3,7 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY core core
-COPY main.py .
+COPY main.py mock_ai.py ./
 ENV CORE_DB=/data/core.sqlite3
 RUN mkdir -p /data
 EXPOSE 8000

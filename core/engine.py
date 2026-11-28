@@ -2,6 +2,8 @@ from datetime import datetime,timezone
 from uuid import uuid4
 import re
 from .policy import redact,wants_employee,urgent,BASE_POLICIES
+from .knowledge import approved_ids
+from .internal import normalize_address
 from .config import HIGH,LOW,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS
 
 def now(): return datetime.now(timezone.utc).isoformat()
@@ -12,9 +14,11 @@ NO={'нет','неверно','не правильно','не согласен',
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
 
 class Engine:
-    def __init__(self,ai): self.ai=ai
+    def __init__(self,ai,internal=None): self.ai=ai; self.internal=internal
     def start(self,event,rules):
         s={'call_id':event.call_id,'state':'identify_intent','started_at':now(),'ended_at':None,'active_category':None,'pending_field':None,'issues':{},'history':[],'decisions':[],'request_ids':[],'confirmation':None,'clarifications':0,'identity_status':'unverified','rules':rules,'interrupted':False,'handoff':{},'priority_attempts':0}
+        if self.internal:
+            s['identity'],s['candidate_contract_ids']=self.internal.match(event.caller_phone)
         return s,self.say(s,'Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?', 'listen')
     def say(self,s,text,action='listen',**kwargs):
         s['history'].append({'turn_id':uid(),'speaker':'assistant','text':text,'at':now()})
@@ -41,6 +45,11 @@ class Engine:
         return self.say(s,'У вас несколько вопросов: '+', '.join(LABELS[c] for c in self.pending(s))+'. С какого начнём?')
     def analyze(self,s,text):
         ctx={'state':s['state'],'active_category':s['active_category'],'pending_field':s['pending_field'],'issues':s['issues'],'identity_status':s['identity_status'],'history':s['history'][-12:],'rules':s['rules'],'base_policies':BASE_POLICIES}
+        if s.get('verified_snapshot') and s.get('active_category') in ('technical','billing','equipment','operator'):
+            snapshot=s['verified_snapshot'];facts=s['issues'].get(s['active_category'],{}).get('facts',{})
+            address=facts.get('address',{}).get('value');contract=facts.get('contract',{}).get('value')
+            if (not address or normalize_address(address)==normalize_address(snapshot['contract']['address'])) and (not contract or contract.strip().casefold()==snapshot['contract']['id'].casefold()):
+                ctx['verified_context']={'scope':'verified_caller_contract','facts':{k:{'value':v['value'],'source':v['source']} for k,v in snapshot['internal_facts'].items()}}
         actions=['clarify','collect','answer','handoff'] if s['state']!='confirm' else ['clarify','collect']
         for mode, threshold in [('jev',HIGH),('llm',LOW)]:
             try:
@@ -56,6 +65,10 @@ class Engine:
         accepted=0
         for c in a.intents:
             if c not in s['issues']: self.issue(s,c)
+        for c in a.intents:
+            if c in s['issues'] and s['issues'][c]['status']=='pending':
+                issue=s['issues'][c]
+                issue['source_ids']=list(dict.fromkeys(issue.get('source_ids',[])+approved_ids(a.source_ids,c)))
         for f in a.facts:
             # Values are client reports, not verified internal data. Require exact evidence from current turn.
             if f.category not in s['issues'] or f.key not in QUESTIONS[f.category] or f.evidence.casefold() not in text.casefold(): continue
@@ -83,7 +96,24 @@ class Engine:
         other=[{'category':k,'summary':self.summary(s,k),'status':v['status'],'facts':v['facts']} for k,v in s['issues'].items() if k!=c]
         next_question=QUESTIONS[c][snap['missing'][0]] if snap['missing'] else {'technical':'Проверить состояние линии и уточнить характер сбоя.','billing':'Проверить зачисление платежа по внутренним данным.','connection':'Проверить техническую возможность подключения по адресу.'}.get(c,'Уточнить детали и продолжить обслуживание.')
         sources=[ANSWERS[x]['source'] for x in ANSWERS if ANSWERS[x]['category']==c]
-        return {'id':rid,'call_id':s['call_id'],'category':c,'department':DEPARTMENTS[c],'status':'waiting_employee','confirmation_status':'confirmed','confirmation_id':snap['id'],'confirmed_at':now(),'created_at':now(),'summary':snap['summary'],'facts':snap['facts'],'secondary_needs':other,'priority':issue.get('priority','normal'),'priority_evidence':issue.get('priority_evidence'),'identity_status':s['identity_status'],'transcript':list(s['history']),'open_questions':[QUESTIONS[c][k] for k in snap['missing']] or [next_question],'recommendation':next_question,'sources':sources,'status_history':[],'reviews':[]}
+        card={'id':rid,'call_id':s['call_id'],'category':c,'department':DEPARTMENTS[c],'status':'waiting_employee','confirmation_status':'confirmed','confirmation_id':snap['id'],'confirmed_at':now(),'created_at':now(),'summary':snap['summary'],'facts':snap['facts'],'secondary_needs':other,'priority':issue.get('priority','normal'),'priority_evidence':issue.get('priority_evidence'),'identity_status':s['identity_status'],'transcript':list(s['history']),'open_questions':[QUESTIONS[c][k] for k in snap['missing']] or [next_question],'recommendation':next_question,'sources':sources,'status_history':[],'reviews':[]}
+        card['knowledge_refs']=approved_ids(issue.get('source_ids',[]),c)
+        card['customer']=None;card['contract']=None;card['internal_facts']={}
+        card['callback']=None;card['employee_transcript']=[]
+        # Connection refers to a new location, not the current subscriber contract.
+        if s.get('verified_snapshot') and c in ('technical','billing','equipment','operator'):
+            verified=s['verified_snapshot'];facts=card['facts'];contract=verified['contract']
+            address=facts.get('address',{}).get('value')
+            reported_contract=facts.get('contract',{}).get('value')
+            # A verified caller can still report a different property or contract.
+            if (not address or normalize_address(address)==normalize_address(contract['address'])) and (not reported_contract or reported_contract.strip().casefold()==contract['id'].casefold()):
+                card.update(customer=verified['customer'],contract=contract,internal_facts=verified['internal_facts'],internal_scope='verified_caller_contract')
+            else:
+                card['internal_scope']='reported_scope_mismatch'
+                card['open_questions'].append('Уточнить полномочия и договор по указанному адресу.')
+        if c=='connection' and self.internal and 'address' in card['facts']:
+            card['address_check']=self.internal.availability(card['facts']['address']['value'])
+        return card
     def handoff_response(self,s):
         rid=s['request_ids'][0];s['handoff_target']=rid;s['state']='handoff_ready'
         issue=next(v for v in s['issues'].values() if v['request_id']==rid)

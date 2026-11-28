@@ -1,4 +1,5 @@
 from typing import Literal
+from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 
 Category = Literal['technical','billing','connection','equipment','commercial','operator','other']
@@ -22,6 +23,7 @@ class Analysis(BaseModel):
     answer_id: str | None = None
     # Informational only: Core never speaks arbitrary model output.
     suggested_reply: str | None = Field(default=None,max_length=1000)
+    source_ids: list[str] = Field(default_factory=list,max_length=10)
 
 class VoiceEvent(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -30,6 +32,7 @@ class VoiceEvent(BaseModel):
     type: Literal['call.started','speech.final','speech.interrupted','call.ended','handoff.connected','handoff.failed']
     text: str | None = Field(default=None,max_length=4000)
     request_id: str | None = Field(default=None,max_length=128)
+    caller_phone: str | None = Field(default=None,max_length=40)
 
 class StatusUpdate(BaseModel):
     status: Literal['in_progress','waiting_callback','waiting_resolution','resolved','failed','cancelled']
@@ -45,3 +48,18 @@ class RuleDraft(BaseModel):
     required_fact: str
     reason: str = Field(min_length=1,max_length=1000)
     review_id: str | None = None
+
+class DemoVerification(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    contract_id: str = Field(min_length=1,max_length=80)
+
+class CallbackSchedule(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    scheduled_at: datetime
+    note: str = Field(min_length=1,max_length=1000)
+
+class EmployeeTurn(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    event_id: str = Field(min_length=1,max_length=128)
+    speaker: Literal['employee','client']
+    text: str = Field(min_length=1,max_length=4000)
