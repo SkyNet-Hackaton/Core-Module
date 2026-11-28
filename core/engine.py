@@ -24,7 +24,7 @@ def model_prompt(text):
     if not value or len(value)>180 or '?' not in value: return None
     lowered=value.casefold()
     if any(x in lowered for x in ('http://','https://','парол','код из смс','номер карты','руб')): return None
-    if not any(x in lowered for x in ('интернет','телевид','оплат','подключ','что случ','не работает','произош')): return None
+    if not any(x in lowered for x in ('интернет','телевид','оплат','подключ','что случ','не работает','произош','устройств','телефон','вайф','уточн','расскаж','провер')): return None
     return value
 LINK_TOPIC={'связь','связи','связью','связьюто'}
 LINK_FILLERS={'я','думаю','ну','больше','скорее','наверное','вопрос','проблема','по','про','со','именно','с'}
@@ -204,6 +204,7 @@ class Engine:
         return self.next_step(s,force=True)
     def next_step(self,s,force=False):
         c=s['active_category']; issue=s['issues'][c]
+        model_reply=s.pop('model_reply',None)
         required=list(REQUIRED[c]); required.extend(r['required_fact'] for r in s['rules'] if r['category']==c and r['required_fact'] not in required)
         missing=[k for k in required if k not in issue['facts'] or issue['facts'][k]['value']=='неизвестно']
         if missing and not force:
@@ -215,6 +216,7 @@ class Engine:
             if c=='technical' and missing[0]=='devices' and not repeated and ('быстрее' in goal or 'скорост' in goal):
                 return self.say(s,'Понял, нужна более высокая скорость. На каких устройствах это заметно?')
             question=FOLLOWUPS.get(missing[0]) if repeated and missing[0] in FOLLOWUPS else QUESTIONS[c][missing[0]]
+            if model_reply: return self.say(s,model_reply)
             return self.say(s,question)
         if not force and c=='technical' and not issue.get('diagnostics'):
             guided=self.start_guide(s,issue)
@@ -328,6 +330,9 @@ class Engine:
             return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
         s.pop('link_topic_pending',None)
         accepted=self.apply_analysis(s,a,text,turn)
+        if a and a.action in ('clarify','collect'):
+            reply=model_prompt(a.suggested_reply)
+            if reply: s['model_reply']=reply
         # A reported credited payment resolves only the preliminary payment question when a technical issue remains.
         if 'billing' in self.pending(s) and 'technical' in self.pending(s):
             f=s['issues']['billing']['facts'].get('payment_status',{})
