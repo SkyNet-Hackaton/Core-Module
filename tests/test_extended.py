@@ -1,0 +1,53 @@
+import unittest,itertools,sqlite3,tempfile
+from contextlib import closing
+from pathlib import Path
+from fastapi.testclient import TestClient
+from core.api import create_app
+from core.adapters import MockAI
+from core.models import Analysis,Fact
+
+class ExtendedTests(unittest.TestCase):
+    def setup_client(self,ai=None,path=':memory:'):
+        client=TestClient(create_app(path,ai));client.__enter__();self.addCleanup(client.__exit__,None,None,None);self.client=client;self.seq=itertools.count();self.event('call.started');return client
+    def event(self,kind,text=None,request_id=None,call='c1',expected=200,eid=None):
+        r=self.client.post('/v1/voice/events',json={'event_id':eid or str(next(self.seq)),'call_id':call,'type':kind,'text':text,'request_id':request_id});self.assertEqual(r.status_code,expected,r.text);return r.json()
+    def say(self,text,call='c1'): return self.event('speech.final',text,call=call)
+    def cards(self): return self.client.get('/v1/crm/requests').json()
+    def ready(self): self.say('Нет интернета на телефоне');return self.say('Да')
+    def test_priority_and_transcript(self):
+        self.setup_client();self.say('Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает');self.say('С моего, у меня через час встреча');self.say('На телефоне и ноутбуке');self.say('Да');self.say('Нет, спасибо');self.event('call.ended');card=self.cards()[0];self.assertEqual(card['priority'],'high');self.assertIn('через час',card['priority_evidence']['text']);self.assertEqual(card['call_state'],'ended');self.assertEqual(card['transcript'],self.client.get('/v1/calls/c1').json()['history']);self.assertEqual(card['secondary_needs'][0]['category'],'connection')
+    def test_direct_employee_requires_confirmation(self):
+        self.setup_client();r=self.say('Соедините с оператором');self.assertEqual(r['state'],'confirm');self.assertFalse(self.cards());self.say('Да');self.assertEqual(self.cards()[0]['department'],'general')
+    def test_cancel_no_card_no_draft(self):
+        self.setup_client();self.say('Нет интернета на телефоне');self.say('Не создавайте заявку');self.event('call.ended');self.assertFalse(self.cards());self.assertFalse(self.client.get('/v1/crm/drafts').json())
+    def test_unknown_payment_bounded(self):
+        self.setup_client();self.say('Вопрос по оплате');self.say('Не знаю');r=self.say('Не знаю');self.assertEqual(r['state'],'confirm');self.say('Да');self.assertEqual(self.cards()[0]['department'],'billing');self.assertTrue(self.cards()[0]['open_questions'])
+    def test_handoff_retry(self):
+        self.setup_client();r=self.ready();rid=r['request_id'];self.event('handoff.connected',request_id='fake',expected=409);r=self.event('handoff.failed',request_id=rid);self.assertEqual(r['state'],'handoff_failed');self.assertEqual(self.cards()[0]['handoff']['status'],'failed');self.assertEqual(self.say('Да')['action'],'handoff_ready');self.event('handoff.connected',request_id=rid);self.assertEqual(self.cards()[0]['handoff']['status'],'connected');self.event('call.ended');self.assertEqual(self.cards()[0]['status'],'waiting_employee')
+    def test_priority_route_first_even_after_second(self):
+        self.setup_client();self.say('Маме хочу провести интернет. А у меня дома он со вчерашнего дня пропадает');self.say('С моего, у меня через час встреча');self.say('На телефоне и ноутбуке');first=self.say('Да')['request_id'];self.say('Да');self.say('улица Тестовая, дом 12');r=self.say('Да');self.assertEqual(r['request_id'],first);self.assertEqual(r['department'],'support');self.assertEqual(len(self.cards()),2)
+    def test_static_answer_no_ticket(self):
+        self.setup_client();r=self.say('Как оплатить интернет?');self.assertIn('https://skynet.ru/metody-oplaty/',r['sources']);self.assertEqual(self.say('Да')['action'],'end');self.event('call.ended');self.assertFalse(self.cards())
+    def test_secret_not_in_db(self):
+        with tempfile.TemporaryDirectory() as d:
+            # Close connection before removing temporary directory, on all platforms.
+            with TestClient(create_app(str(Path(d)/'test.db'))) as client:
+                self.client=client;self.seq=itertools.count();self.event('call.started');self.say('Пароль: secret123');self.say('Карта 4111111111111111');history=client.get('/v1/calls/c1').text;self.assertNotIn('secret123',history);self.assertNotIn('4111111111111111',history)
+            with closing(sqlite3.connect(str(Path(d)/'test.db'))) as db:
+                dump='\n'.join(db.iterdump());self.assertNotIn('secret123',dump);self.assertNotIn('4111111111111111',dump)
+    def test_model_cannot_create_or_announce_unverified(self):
+        class Bad:
+            def analyze(self,text,context,mode,actions):
+                return Analysis(intents=['billing'],confidence=.99,action_confidence=.99,action='handoff',facts=[Fact(category='billing',key='payment_status',value='зачислен',evidence='несуществующая цитата')],suggested_reply='Вам начислена компенсация 5000 рублей')
+        self.setup_client(Bad());r=self.say('Проверьте оплату');self.assertNotIn('5000',r['text']);self.assertEqual(r['state'],'collect');self.assertFalse(self.cards());self.assertFalse(self.client.get('/v1/calls/c1').json()['issues']['billing']['facts'])
+    def test_jev_error_llm_works(self):
+        class Hybrid(MockAI):
+            def analyze(self,text,context,mode,actions):
+                if mode=='jev': raise TimeoutError()
+                return super().analyze(text,context,mode,actions)
+        self.setup_client(Hybrid());self.assertEqual(self.say('Нет интернета на телефоне')['state'],'confirm');self.assertEqual([x['mode'] for x in self.client.get('/v1/calls/c1').json()['decisions']],['error','llm'])
+    def test_rule_retirement_snapshot(self):
+        self.setup_client();rule=self.client.post('/v1/rules',json={'category':'technical','required_fact':'address','reason':'demo'}).json();rid=rule['id'];self.assertEqual(self.client.post(f'/v1/rules/{rid}/activate',params={'test_evidence':'reviewed fixture'}).status_code,200);self.event('call.started',call='c2');self.assertEqual(self.client.post(f'/v1/rules/{rid}/retire',params={'reason':'rollback'}).status_code,200);self.event('call.started',call='c3');self.assertEqual(self.say('Нет интернета на телефоне','c1')['state'],'confirm');self.assertIn('адресу',self.say('Нет интернета на телефоне','c2')['text']);self.assertEqual(self.say('Нет интернета на телефоне','c3')['state'],'confirm')
+    def test_policy_endpoint(self):
+        self.setup_client();self.assertEqual(len(self.client.get('/v1/policies').json()),10)
+if __name__=='__main__': unittest.main()

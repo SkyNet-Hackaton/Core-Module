@@ -1,0 +1,26 @@
+test_adapter_failure (test_core.CoreTests.test_adapter_failure) ... ok
+test_barge_in (test_core.CoreTests.test_barge_in) ... ok
+test_billing (test_core.CoreTests.test_billing) ... ok
+test_correction_and_refusal (test_core.CoreTests.test_correction_and_refusal) ... ok
+test_disconnect_unconfirmed (test_core.CoreTests.test_disconnect_unconfirmed) ... ok
+test_llm_fallback (test_core.CoreTests.test_llm_fallback) ... ok
+test_payment_technical (test_core.CoreTests.test_payment_technical) ... ok
+test_quality_rule (test_core.CoreTests.test_quality_rule) ... ok
+test_two_needs (test_core.CoreTests.test_two_needs) ... ok
+test_cancel_no_card_no_draft (test_extended.ExtendedTests.test_cancel_no_card_no_draft) ... ok
+test_direct_employee_requires_confirmation (test_extended.ExtendedTests.test_direct_employee_requires_confirmation) ... ok
+test_handoff_retry (test_extended.ExtendedTests.test_handoff_retry) ... ok
+test_jev_error_llm_works (test_extended.ExtendedTests.test_jev_error_llm_works) ... ok
+test_model_cannot_create_or_announce_unverified (test_extended.ExtendedTests.test_model_cannot_create_or_announce_unverified) ... ok
+test_policy_endpoint (test_extended.ExtendedTests.test_policy_endpoint) ... ok
+test_priority_and_transcript (test_extended.ExtendedTests.test_priority_and_transcript) ... ok
+test_priority_route_first_even_after_second (test_extended.ExtendedTests.test_priority_route_first_even_after_second) ... ok
+test_rule_retirement_snapshot (test_extended.ExtendedTests.test_rule_retirement_snapshot) ... ok
+test_secret_not_in_db (test_extended.ExtendedTests.test_secret_not_in_db) ... ok
+test_static_answer_no_ticket (test_extended.ExtendedTests.test_static_answer_no_ticket) ... ok
+test_unknown_payment_bounded (test_extended.ExtendedTests.test_unknown_payment_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.523s
+
+OK

@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "technical",
+            "billing",
+            "connection",
+            "equipment",
+            "commercial",
+            "operator",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 40,
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "evidence": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "key",
+        "value",
+        "evidence"
+      ],
+      "title": "Fact",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "intents": {
+      "items": {
+        "enum": [
+          "technical",
+          "billing",
+          "connection",
+          "equipment",
+          "commercial",
+          "operator",
+          "other"
+        ],
+        "type": "string"
+      },
+      "maxItems": 7,
+      "title": "Intents",
+      "type": "array"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "action_confidence": {
+      "default": 0,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Action Confidence",
+      "type": "number"
+    },
+    "action": {
+      "default": "unknown",
+      "enum": [
+        "clarify",
+        "collect",
+        "answer",
+        "handoff",
+        "unknown"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "selected_category": {
+      "anyOf": [
+        {
+          "enum": [
+            "technical",
+            "billing",
+            "connection",
+            "equipment",
+            "commercial",
+            "operator",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Selected Category"
+    },
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/Fact"
+      },
+      "maxItems": 25,
+      "title": "Facts",
+      "type": "array"
+    },
+    "answer_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Answer Id"
+    },
+    "suggested_reply": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Suggested Reply"
+    }
+  },
+  "required": [
+    "confidence"
+  ],
+  "title": "Analysis",
+  "type": "object"
+}
