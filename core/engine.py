@@ -10,7 +10,7 @@ from .config import HIGH,LOW,ACCEPT,LLM_FIRST,DEPARTMENTS,LABELS,QUESTIONS,REQUI
 def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return str(uuid4())
 def normalized(text): return re.sub(r'[^\w\s]','',text.lower().replace('ё','е')).strip()
-YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да правильно','правильно','да все правильно'}
+YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да передайте специалисту','да передавайте специалисту','да правильно','правильно','да все правильно'}
 NO={'нет','неверно','не правильно','не согласен','не согласна','не передавайте','нет не надо','отмена','нет спасибо'}
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
 MODEL_CLARIFICATIONS={
@@ -18,6 +18,16 @@ MODEL_CLARIFICATIONS={
     'clarify_service':'Подскажите, вопрос про интернет, телевидение или оплату?',
     'clarify_problem':'Расскажите чуть подробнее, что не работает и когда это началось.',
 }
+def model_prompt(text):
+    if not isinstance(text,str): return None
+    value=' '.join(text.split()).strip()
+    if not value or len(value)>180 or '?' not in value: return None
+    lowered=value.casefold()
+    if any(x in lowered for x in ('http://','https://','парол','код из смс','номер карты','руб')): return None
+    if not any(x in lowered for x in ('интернет','телевид','оплат','подключ','что случ','не работает','произош')): return None
+    return value
+LINK_TOPIC={'связь','связи','связью','связьюто'}
+LINK_FILLERS={'я','думаю','ну','больше','скорее','наверное','вопрос','проблема','по','про','со','именно','с'}
 TROUBLE_YES=YES|{'помогло','получилось','заработало','да помогло','да получилось','теперь работает','все работает','интернет работает','связь есть'}
 TROUBLE_NO=NO|{'не помогло','не получилось','не заработало','нет не помогло','нет не получилось','ничего не изменилось','не сработало'}
 TROUBLE_WAIT={'секунду','одну секунду','минуту','минутку','подождите','секундочку','один момент','сейчас проверю','дайте минуту','можно минуту'}
@@ -102,9 +112,11 @@ class Engine:
             try:
                 a=self.ai.analyze(text,ctx,mode,actions)
                 s['decisions'].append({'mode':mode,'confidence':a.confidence,'action_confidence':a.action_confidence,'proposal':a.action})
-                if mode=='llm' and s['state']=='identify_intent' and a.action=='clarify' and a.suggested_reply in MODEL_CLARIFICATIONS and set(a.intents)<={'other'}:
-                    s['decisions'][-1]['clarification']=a.suggested_reply
-                    return a.model_copy(update={'intents':[],'facts':[]})
+                if mode=='llm' and s['state']=='identify_intent' and a.action=='clarify' and set(a.intents)<={'other'}:
+                    clarification=model_prompt(a.suggested_reply) or MODEL_CLARIFICATIONS.get(a.suggested_reply)
+                    if clarification:
+                        s['decisions'][-1]['clarification']=clarification
+                        return a.model_copy(update={'intents':[],'facts':[],'suggested_reply':clarification})
                 if a.confidence>=threshold and a.action_confidence>=threshold and a.action in actions: return a
                 if mode=='jev' and a.confidence>=LOW and a.action=='clarify': return None
             except Exception as e:
@@ -306,8 +318,16 @@ class Engine:
             if self.pending(s): return self.ask_priority(s),None
             s['state']='ended';s['ended_at']=now();return self.say(s,'Спасибо за обращение. До свидания.','end'),None
         old_state=s['state']; old_active=s['active_category']; old_pending=s['pending_field']
+        words=set(t.split())
+        if old_state=='identify_intent' and words & LINK_TOPIC and words <= LINK_TOPIC | LINK_FILLERS:
+            s['link_topic_pending']=True
+            return self.say(s,'Понял, вопрос про связь. Интернет пропадает, работает медленно или речь о звонках?'),None
         if old_state=='confirm': s['confirmation']=None
-        a=self.analyze(s,text);accepted=self.apply_analysis(s,a,text,turn)
+        a=self.analyze(s,text)
+        if s.get('link_topic_pending') and (not a or set(a.intents)<={'other'}):
+            return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
+        s.pop('link_topic_pending',None)
+        accepted=self.apply_analysis(s,a,text,turn)
         # A reported credited payment resolves only the preliminary payment question when a technical issue remains.
         if 'billing' in self.pending(s) and 'technical' in self.pending(s):
             f=s['issues']['billing']['facts'].get('payment_status',{})
@@ -332,13 +352,22 @@ class Engine:
                     self.issue(s,'operator');self.select(s,'operator');return self.next_step(s,force=True),None
             return self.ask_priority(s),None
         else:
+            prompt=model_prompt(a.suggested_reply) if a else None
+            prompt=prompt or (MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None)
+            if s.get('scope_redirect') or (a and a.suggested_reply=='clarify_scope'):
+                repeated=s.get('scope_redirect',False)
+                s['scope_redirect']=True
+                s['state']='identify_intent'
+                if repeated:
+                    prompt='С этим вопросом я не помогу. Если нужна помощь с услугами SkyNet, расскажите, что случилось.'
+                return self.say(s,prompt),None
             s['clarifications']+=1
             if s['clarifications']>=2:
                 self.issue(s,'other');self.select(s,'other');return self.next_step(s,force=True),None
             s['state']='identify_intent'
-            prompt=MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None
             return self.say(s,prompt or 'Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?'),None
         c=s['active_category']
+        s.pop('scope_redirect',None)
         if urgent(t):
             s['issues'][c]['priority']='high'
             s['issues'][c]['priority_evidence']={'turn_id':turn,'text':text}

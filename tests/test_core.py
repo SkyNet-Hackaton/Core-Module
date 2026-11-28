@@ -54,6 +54,35 @@ class CoreTests(unittest.TestCase):
         self.say('Хочу подключить интернет');self.say('улица Тестовая, дом 12');self.event('speech.interrupted');self.say('Да');self.assertEqual(len(self.cards()),0)
     def test_billing(self):
         self.say('Не прошел платеж');self.say('Да');self.assertEqual(self.cards()[0]['department'],'billing')
+    def test_repeated_out_of_scope_does_not_offer_an_empty_card(self):
+        class ScopeAI(MockAI):
+            def analyze(self,text,context,mode,allowed_actions):
+                if text.startswith('Посторонний'):
+                    if mode=='llm':
+                        return Analysis(intents=['other'],confidence=.75,action_confidence=.75,
+                                        action='clarify',suggested_reply='clarify_scope')
+                    return Analysis(confidence=.3,action='clarify')
+                return super().analyze(text,context,mode,allowed_actions)
+        self.client=self.open_client(ScopeAI())
+        self.start('scope')
+        self.assertIn('услугами SkyNet',self.say('Посторонний вопрос','scope')['text'])
+        repeated=self.say('Посторонний вопрос ещё раз','scope')
+        self.assertEqual(repeated['state'],'identify_intent')
+        self.assertNotIn('confirmation_id',repeated)
+        self.assertNotIn('confirmation_id',self.say('Да','scope'))
+        self.assertEqual(self.cards(),[])
+        self.assertEqual(self.say('Не прошел платеж','scope')['state'],'confirm')
+    def test_broad_connection_topic_waits_for_details(self):
+        self.say('А что нужно')
+        reply=self.say('Думаю больше связь')
+        self.assertIn('Интернет пропадает',reply['text'])
+        self.assertNotIn('confirmation_id',reply)
+        self.assertEqual(self.say('Да')['state'],'identify_intent')
+        self.assertEqual(self.cards(),[])
+        reply=self.say('Нет интернета на ноутбуке')
+        self.assertEqual(reply['state'],'confirm')
+        self.say('Да, всё верно')
+        self.assertEqual(self.cards()[0]['department'],'support')
     def test_equipment_goal_keeps_expanded_answer(self):
         self.start('router')
         self.say('Хочу взять новый роутер, но не знаю, какой подойдёт','router')
