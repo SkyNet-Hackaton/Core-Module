@@ -2,7 +2,7 @@ from datetime import datetime,timezone
 from uuid import uuid4
 import re
 from .policy import redact,wants_employee,urgent,BASE_POLICIES
-from .knowledge import approved_ids
+from .knowledge import approved_ids,card_sources
 from .guides import allowed_guide
 from .internal import normalize_address
 from .config import HIGH,LOW,ACCEPT,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS,FOLLOWUPS
@@ -13,6 +13,11 @@ def normalized(text): return re.sub(r'[^\w\s]','',text.lower().replace('ё','е'
 YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да правильно','правильно','да все правильно'}
 NO={'нет','неверно','не правильно','не согласен','не согласна','не передавайте','нет не надо','отмена','нет спасибо'}
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
+MODEL_CLARIFICATIONS={
+    'clarify_scope':'Я помогаю с услугами SkyNet. Есть вопрос по интернету, телевидению, оплате или подключению?',
+    'clarify_service':'Подскажите, вопрос про интернет, телевидение или оплату?',
+    'clarify_problem':'Расскажите чуть подробнее, что не работает и когда это началось.',
+}
 TROUBLE_YES=YES|{'помогло','получилось','заработало','да помогло','да получилось','теперь работает','все работает','интернет работает','связь есть'}
 TROUBLE_NO=NO|{'не помогло','не получилось','не заработало','нет не помогло','нет не получилось','ничего не изменилось','не сработало'}
 TROUBLE_WAIT={'секунду','одну секунду','минуту','минутку','подождите','секундочку','один момент','сейчас проверю','дайте минуту','можно минуту'}
@@ -96,6 +101,9 @@ class Engine:
             try:
                 a=self.ai.analyze(text,ctx,mode,actions)
                 s['decisions'].append({'mode':mode,'confidence':a.confidence,'action_confidence':a.action_confidence,'proposal':a.action})
+                if mode=='llm' and s['state']=='identify_intent' and a.action=='clarify' and a.suggested_reply in MODEL_CLARIFICATIONS and set(a.intents)<={'other'}:
+                    s['decisions'][-1]['clarification']=a.suggested_reply
+                    return a.model_copy(update={'intents':[],'facts':[]})
                 if a.confidence>=threshold and a.action_confidence>=threshold and a.action in actions: return a
                 if mode=='jev' and a.confidence>=LOW and a.action=='clarify': return None
             except Exception as e:
@@ -146,7 +154,7 @@ class Engine:
         intro=''
         if number==1 and d.get('intro') and not d.get('intro_spoken'):
             intro=d['intro']+' ';d['intro_spoken']=True
-        return self.say(s,f"{lead}{intro}Шаг {number} из {len(d['steps'])}. {d['steps'][number-1]} Получилось?")
+        return self.say(s,f"{lead}{intro}Шаг {number} из {len(d['steps'])}. {d['steps'][number-1]} После этого проблема исчезла?")
     def troubleshoot_turn(self,s,t):
         c=s['active_category'];issue=s['issues'][c];d=issue['diagnostics'];number=d['step_index']+1
         if wait_request(t):
@@ -210,7 +218,7 @@ class Engine:
         issue['status']='handed_off';issue['request_id']=rid;s['request_ids'].append(rid)
         other=[{'category':k,'summary':self.summary(s,k),'status':v['status'],'facts':v['facts']} for k,v in s['issues'].items() if k!=c]
         next_question=QUESTIONS[c][snap['missing'][0]] if snap['missing'] else {'technical':'Проверить состояние линии и уточнить характер сбоя.','billing':'Проверить зачисление платежа по внутренним данным.','connection':'Проверить техническую возможность подключения по адресу.'}.get(c,'Уточнить детали и продолжить обслуживание.')
-        sources=[ANSWERS[x]['source'] for x in ANSWERS if ANSWERS[x]['category']==c]
+        sources=card_sources(c)
         card={'id':rid,'call_id':s['call_id'],'category':c,'department':DEPARTMENTS[c],'status':'waiting_employee','confirmation_status':'confirmed','confirmation_id':snap['id'],'confirmed_at':now(),'created_at':now(),'summary':snap['summary'],'facts':snap['facts'],'secondary_needs':other,'priority':issue.get('priority','normal'),'priority_evidence':issue.get('priority_evidence'),'identity_status':s['identity_status'],'transcript':list(s['history']),'open_questions':[QUESTIONS[c][k] for k in snap['missing']] or [next_question],'recommendation':next_question,'sources':sources,'status_history':[],'reviews':[]}
         card['knowledge_refs']=approved_ids(issue.get('source_ids',[]),c)
         card['diagnostics']=None
@@ -326,7 +334,9 @@ class Engine:
             s['clarifications']+=1
             if s['clarifications']>=2:
                 self.issue(s,'other');self.select(s,'other');return self.next_step(s,force=True),None
-            s['state']='identify_intent';return self.say(s,'Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?'),None
+            s['state']='identify_intent'
+            prompt=MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None
+            return self.say(s,prompt or 'Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?'),None
         c=s['active_category']
         if urgent(t):
             s['issues'][c]['priority']='high'

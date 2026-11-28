@@ -1,15 +1,19 @@
-import os,re
+import math,os,re
 import httpx
 from .models import Analysis,Fact
 
 class HTTPAI:
     def __init__(self,url):
         self.url=url
+        self.llm_timeout=float(os.getenv('CORE_LLM_TIMEOUT','4.0'))
+        if not math.isfinite(self.llm_timeout) or self.llm_timeout<=0:
+            raise ValueError('CORE_LLM_TIMEOUT must be a finite positive number of seconds')
         self.guide_url=os.getenv('AI_GUIDE_URL') or (url.split('/v1/',1)[0]+'/v1/guide' if '/v1/' in url else url.rstrip('/')+'/v1/guide')
     def _headers(self):
         return {'Authorization':'Bearer '+os.environ['AI_TOKEN']} if os.getenv('AI_TOKEN') else {}
     def analyze(self,text,context,mode,allowed_actions):
-        response=httpx.post(self.url,headers=self._headers(),json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=4.0)
+        timeout=self.llm_timeout if mode=='llm' else 4.0
+        response=httpx.post(self.url,headers=self._headers(),json={'text':text,'context':context,'mode':mode,'allowed_actions':allowed_actions},timeout=timeout)
         response.raise_for_status()
         return Analysis.model_validate(response.json())
     def guide(self,text,context):
