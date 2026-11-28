@@ -341,9 +341,9 @@ class Engine:
         if s.get('link_topic_pending') and (not a or set(a.intents)<={'other'}):
             return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
         s.pop('link_topic_pending',None)
-        if old_state=='identify_intent' and a and set(a.intents)=={'other'}:
+        if old_state=='identify_intent' and a and set(a.intents) <= {'other'}:
             s['scope_redirect']=True;s['state']='identify_intent'
-            return self.say(s,model_prompt(a.suggested_reply) or 'Понимаю, но это вне наших услуг. Подсказать по интернету, телевидению, оплате или подключению?'),None
+            return self.say(s,model_prompt(a.suggested_reply) or 'Подскажите, какой вопрос нужно решить: интернет, телевидение, оплата или подключение?'),None
         accepted=self.apply_analysis(s,a,text,turn)
         if a and a.action in ('clarify','collect'):
             reply=model_prompt(a.suggested_reply)
