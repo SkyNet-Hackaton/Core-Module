@@ -50,7 +50,7 @@ DEVICE_HINTS=re.compile(r'\b(?:горит|не горит|греется|лам�
 FRUSTRATION=re.compile(r'\b(?:не понял\w*|не понимает\w*|вы что|что за|бестолков\w*|глуп\w*|туп\w*|не то|опять)\b')
 # Deterministic local layer: the client's own clear statements must survive
 # model wording drift, otherwise the official case A acceptance becomes flaky.
-PAYMENT_OK=re.compile(r'(?:деньги (?:на месте|пришли|дошли|зачислили|вернули)|плат[её]ж (?:зачисле|прошел|прошёл|поступил|отображ|видно|висит)|вижу плат[её]ж|списали|оплата прошла|оплат[аи] (?:прошл|зачисл)|зачислили)',re.I)
+PAYMENT_OK=re.compile(r'(?:деньги (?:на месте|пришли|дошли|зачислили|вернули)|плат[её]ж (?:зачисле|прошел|прошёл|поступил|отображ|видно|висит|доше[лд]|прише[лд])|вижу плат[её]ж|списали|оплата прошла|оплат[аи] (?:прошл|зачисл)|зачислили)',re.I)
 SYMPTOM_FLAKY=re.compile(r'(?:пропада|то есть то нет|то появляется то|время от времени|периодически|обрыв\w*)',re.I)
 SYMPTOM_OUTAGE=re.compile(r'(?:нет доступа|нет интернета|интернет не работает|не работает интернет|пропал|отвалился|не включается|не подключается)',re.I)
 # A pending free-text goal must not swallow a bare color/indicator word or a
@@ -175,6 +175,12 @@ class Engine:
                         s['decisions'][-1]['clarification']=clarification
                         return a.model_copy(update={'intents':[],'facts':[],'suggested_reply':clarification})
                 if a.confidence>=threshold and a.action_confidence>=threshold and a.action in actions: return a
+                # A low-confidence LLM clarification is still useful and safe:
+                # it asks the caller to disambiguate instead of falling into a
+                # repeated out-of-scope redirect. Low-confidence collect,
+                # handoff, and CRM-producing decisions still require thresholds.
+                if mode=='llm' and a.action in ('clarify','answer_general','friendly_redirect','refuse_sensitive') and a.action in actions and (a.intents or a.suggested_reply):
+                    return a
                 if mode=='jev' and a.confidence>=LOW and a.action=='clarify': return None
             except Exception as e:
                 s['decisions'].append({'mode':'error','attempted_mode':mode,'error':type(e).__name__})
@@ -230,8 +236,8 @@ class Engine:
         if tech and tech['status']=='pending':
             if SYMPTOM_FLAKY.search(low): n+=put('technical','symptom','нестабильное соединение')
             elif SYMPTOM_OUTAGE.search(low): n+=put('technical','symptom','нет доступа в интернет')
-            devs=extract_devices(low)
-            if devs: n+=put('technical','devices',', '.join(devs))
+            devs=extract_devices(low)  # already a comma-joined string
+            if devs: n+=put('technical','devices',devs)
         return n
     def start_guide(self,s,issue):
         """Ask AI for a synthetic guide and start it, or return None.
@@ -392,10 +398,9 @@ class Engine:
         connection_request = re.search(r'(?:подключ\w*|провест\w*\s+интернет|оформит\w*|домой\s+интернет|(?:хоч\w*|нужен|надо)\W{0,10}(?:подключ\w*|домой|в\s+квартир\w*|в\s+дом|нов\w*\s+адрес))',t)
         connection_trouble = re.search(r'пропад\w*|не\s+работ\w*|обрыв\w*|отключ\w*|не\s+груз\w*',t)
         connection_wish = connection_request and not connection_trouble and not re.search(r'скорост\w*|быстр\w*|медленн\w*|мощн\w*|увелич\w*|побыстр',t)
-        if (s.get('active_category')=='other' or s.get('scope_redirect')) and not s['request_ids'] and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t) and not connection_wish:
-            if s.get('active_category')=='other': s['issues']['other']['status']='cancelled'
-            s.pop('scope_redirect',None);self.issue(s,'technical');self.select(s,'technical')
-            return self.next_step(s),None
+        # Do not infer a technical outage from the word "интернет" after an
+        # out-of-scope turn. Let JEV/GLM decide whether this is connection,
+        # mobile service, or a harmless clarification.
         if s['state']=='confirm' and s['confirmation'] and re.search(r'\b(?:тариф\w*|план\w*|подключ\w*|как оплатить|способ\w* оплат\w*)\b',t):
             faq=self.analyze(s,text)
             if faq and faq.action=='answer' and faq.answer_id in ANSWERS:
@@ -500,10 +505,19 @@ class Engine:
             self.issue(s,'technical');self.select(s,'technical')
             return self.next_step(s),None
         if old_state=='confirm': s['confirmation']=None
-        if old_state=='identify_intent' and connection_request and not connection_trouble and not re.search(r'скорост\w*|быстр\w*|медленн\w*|мощн\w*',t):
-            self.issue(s,'connection');self.select(s,'connection')
-            return self.next_step(s),None
+        # Connection intent is decided by JEV/GLM below. Core must not turn a
+        # short phrase such as "подключить хочу" into a technical flow before
+        # the canonical analysis is available.
         a=self.analyze(s,text)
+        topic_switch=bool(s.get('scope_redirect') and a and 'connection' in a.intents)
+        if topic_switch:
+            # Discard only unconfirmed technical collection state. Confirmed
+            # CRM requests and other historical issues remain untouched.
+            technical=s['issues'].get('technical')
+            if technical and technical.get('status')=='pending':
+                technical['status']='cancelled';technical['facts']={}
+            if s.get('active_category')=='technical':
+                s['active_category']=None;s['pending_field']=None;s['confirmation']=None
         if a:
             for need in a.new_needs:
                 if need.category not in s['issues']:
@@ -518,10 +532,10 @@ class Engine:
                 if a.action=='friendly_redirect' and not reply.casefold().endswith(('подключение.','подключение?')):
                     reply += ' Если вопрос про SkyNet, уточните интернет, телевидение, оплату или подключение.'
             return self.say(s,reply),None
-        if s.get('scope_redirect') and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t):
+        if s.get('scope_redirect') and (not a or set(a.intents)<={'other'}):
+            return self.say(s,(model_prompt(a.suggested_reply) if a else None) or 'Подскажите, вопрос про интернет, телевидение, оплату или подключение?'),None
+        if topic_switch:
             s.pop('scope_redirect',None)
-            self.issue(s,'technical');self.select(s,'technical')
-            return self.next_step(s),None
         if s.get('link_topic_pending') and (not a or set(a.intents)<={'other'}):
             return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
         s.pop('link_topic_pending',None)

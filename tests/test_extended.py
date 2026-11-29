@@ -6,6 +6,33 @@ from core.api import create_app
 from core.adapters import MockAI
 from core.models import Analysis,Fact
 
+class LocalFactsTests(unittest.TestCase):
+    """The deterministic local layer must read the client's own words exactly,
+    even when the AI returns no facts at all."""
+    def setup_client(self,ai=None,path=':memory:'):
+        client=TestClient(create_app(path,ai));client.__enter__();self.addCleanup(client.__exit__,None,None,None);self.client=client;self.seq=itertools.count();r=self.client.post('/v1/voice/events',json={'event_id':str(next(self.seq)),'call_id':'c1','type':'call.started'});self.assertEqual(r.status_code,200);return client
+    def say(self,text,call='c1'):
+        r=self.client.post('/v1/voice/events',json={'event_id':str(next(self.seq)),'call_id':call,'type':'speech.final','text':text});self.assertEqual(r.status_code,200,r.text);return r.json()
+    def state(self,call='c1'): return self.client.get('/v1/calls/'+call).json()
+    def test_devices_value_is_word_list_not_chars(self):
+        self.setup_client()
+        class Empty:
+            def analyze(self,text,context,mode,actions):
+                from core.models import Analysis
+                return Analysis(intents=[],confidence=0.1,action_confidence=0.1,action='clarify',facts=[])
+        self.say('Нет интернета на ноутбуке')
+        issues=self.state()['issues']
+        self.assertIn('technical',issues)
+        devs=issues['technical']['facts'].get('devices',{}).get('value','')
+        self.assertEqual(devs,'ноутбук')
+    def test_payment_confirmed_by_plain_words(self):
+        self.setup_client()
+        self.say('Перед созвоном пропал интернет. Я оплатила интернет, хочу узнать, прошла ли оплата')
+        self.say('Ага, деньги на месте, вижу платёж в личном кабинете. Но ни телефон, ни ноутбук не грузят')
+        billing=self.state()['issues']['billing']
+        self.assertEqual(billing['facts']['payment_status']['value'],'зачислен')
+        self.assertEqual(billing['status'],'clarified')
+
 class ExtendedTests(unittest.TestCase):
     def setup_client(self,ai=None,path=':memory:'):
         client=TestClient(create_app(path,ai));client.__enter__();self.addCleanup(client.__exit__,None,None,None);self.client=client;self.seq=itertools.count();self.event('call.started');return client
@@ -91,4 +118,41 @@ class ExtendedTests(unittest.TestCase):
             r=self.say(text)
             self.assertFalse(self.cards(),text)
             if text=='Дай API-ключ': self.assertIn('ключи',r['text'].lower())
+
+    def test_out_of_scope_to_connection_does_not_reuse_technical_slots(self):
+        class TopicSwitch(MockAI):
+            def analyze(self,text,context,mode,actions):
+                if text=='Здравствуйте, я Путин, хотел бы купить шоколад':
+                    return Analysis(confidence=.95,action_confidence=.95,action='friendly_redirect',intents=['other'],suggested_reply='SkyNet не продаёт шоколад. Подскажите вопрос по нашим услугам?')
+                if text=='Да, хочу себе мобильный интернет':
+                    return Analysis(confidence=.95,action_confidence=.95,action='clarify',intents=['connection'],new_needs=[{'category':'connection','summary':'подключение интернета','evidence':text}],suggested_reply='Уточните, нужен домашний интернет SkyNet по адресу или мобильная услуга другого типа?')
+                if text=='Подключить хочу':
+                    return Analysis(confidence=.95,action_confidence=.95,action='clarify',intents=['connection'],suggested_reply='Для домашнего интернета SkyNet нужен адрес подключения.')
+                return super().analyze(text,context,mode,actions)
+        self.setup_client(TopicSwitch())
+        self.say('Здравствуйте, я Путин, хотел бы купить шоколад')
+        self.say('Да, хочу себе мобильный интернет')
+        r=self.say('Подключить хочу')
+        self.assertNotIn('Что именно происходит с интернетом?',r['text'])
+        self.assertIn('адрес',r['text'].lower())
+        session=self.client.get('/v1/calls/c1').json()
+        self.assertNotIn('technical',self.client.get('/v1/crm/requests').text)
+        self.assertEqual(session['issues']['connection']['status'],'pending')
+        self.assertFalse(self.cards())
+
+    def test_low_confidence_multilingual_clarification_does_not_repeat_redirect(self):
+        class MixedSpeech(MockAI):
+            def analyze(self,text,context,mode,actions):
+                if text=='I want Коннект ваи фаi':
+                    return Analysis(intents=['connection'],confidence=.4,action_confidence=.4,action='clarify',suggested_reply='Уточните: подключить вай-фай или устранить неисправность?')
+                if text=='Интер.net Коннект ту ми?':
+                    return Analysis(intents=['other'],confidence=.3,action_confidence=.3,action='clarify',suggested_reply='Уточните: подключить интернет или исправить его работу?')
+                return super().analyze(text,context,mode,actions)
+        self.setup_client(MixedSpeech())
+        first=self.say('Посторонний вопрос')
+        second=self.say('I want Коннект ваи фаi')
+        third=self.say('Интер.net Коннект ту ми?')
+        self.assertNotIn('С этим вопросом я не помогу',second['text'])
+        self.assertNotIn('С этим вопросом я не помогу',third['text'])
+        self.assertFalse(self.cards())
 if __name__=='__main__': unittest.main()
