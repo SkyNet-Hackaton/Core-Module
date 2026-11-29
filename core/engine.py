@@ -15,7 +15,7 @@ NO={'нет','неверно','не правильно','не согласен',
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
 CONSENT_NEG=re.compile(r'\b(?:нет|не надо|не нужно|не стоит|отмена|отмените|не передавайте|не создавайте|подумаю|не знаю|не уверен|не уверена|не скажу)\b')
 CONSENT_CONTRAST=re.compile(r'\b(?:но|зато|однако|впрочем|только)\b')
-CONSENT_YES=re.compile(r'\b(?:да|давайте|верно|правильно|соглас[еена]+|подтверждаю|передава[йе]+|передайт[еи]+|конечно|хорошо|ладно)\b')
+CONSENT_YES=re.compile(r'\b(?:да|давайте|верно|правильно|соглас[еена]+|подтверждаю|разреша\w*|соглаш\w*|передава[йе]+|передайт[еи]+|конечно|хорошо|ладно|окей|ок)\b')
 def consent(t):
     """Return 'yes' | 'no' | None for a pending confirmation. Tolerant to the
     natural spoken forms ("да, верно, передайте") that exact set matching missed;
@@ -47,6 +47,9 @@ TARIFFS_ANSWER={'text':'Точную цену по памяти называть
 # the technical track instead of the generic scope question.
 DEVICE_HINTS=re.compile(r'\b(?:горит|не горит|греется|лампочк\w*|индикатор\w*|моргает|мигает|светится|не светит\w*|светодиод\w*|роутер\w*|модем\w*|приставк\w*|экран\w*|вай[- ]?фай|вайфай|сигнал\w*|антенн\w*|палочк\w*|кабел\w*|лампа\w*|точк\w*)\b')
 FRUSTRATION=re.compile(r'\b(?:не понял\w*|не понимает\w*|вы что|что за|бестолков\w*|глуп\w*|туп\w*|не то|опять)\b')
+# A pending free-text goal must not swallow a bare color/indicator word or a
+# too-short fragment: «Оранжевый» is not a customer goal.
+GOAL_JUNK=re.compile(r'^(?:оранжев\w*|красн\w*|зелён\w*|зелен\w*|жёлт\w*|желт\w*|бел\w*|син\w*|голуб\w*|горит\w*|мигает\w*|мига\w*|лампочк\w*|индикатор\w*|не знаю|не помню|не скажу|не уверен|да|нет)\b|^.{0,3}$',re.I)
 MODEL_CLARIFICATIONS={
     'clarify_scope':'Я помогаю с услугами SkyNet. Есть вопрос по интернету, телевидению, оплате или подключению?',
     'clarify_service':'Подскажите, вопрос про интернет, телевидение или оплату?',
@@ -58,7 +61,8 @@ def model_prompt(text):
     if not value or len(value)>180 or '?' not in value: return None
     lowered=value.casefold()
     if any(x in lowered for x in ('http://','https://','парол','код из смс','номер карты','руб')): return None
-    if not any(x in lowered for x in ('интернет','телевид','оплат','подключ','что случ','не работает','произош','устройств','телефон','вайф','уточн','расскаж','провер')): return None
+    # Safety-only gate: topic-word filtering previously discarded natural
+    # clarifications that echo what the client actually said.
     return value
 LINK_TOPIC={'связь','связи','связью','связьюто'}
 LINK_FILLERS={'я','думаю','ну','больше','скорее','наверное','вопрос','проблема','по','про','со','именно','с'}
@@ -168,6 +172,9 @@ class Engine:
         for f in a.facts:
             # Values are client reports, not verified internal data. Require exact evidence from current turn.
             if f.category not in s['issues'] or f.key not in QUESTIONS[f.category] or f.evidence.casefold() not in text.casefold(): continue
+            # A bare color/indicator word or an ultra-short fragment is never a
+            # meaningful goal, no matter which backend proposed it.
+            if f.key=='goal' and GOAL_JUNK.match(f.value.strip(' .!').lower().replace('ё','е')): continue
             issue=s['issues'][f.category]
             if issue['status']!='pending': continue
             if f.key=='payment_status' and f.value not in ('зачислен','не зачислен','неизвестно'): continue
@@ -253,6 +260,15 @@ class Engine:
             if model_reply: return self.say(s,model_reply)
             return self.say(s,question)
         if not force and c=='technical' and not issue.get('diagnostics') and len(s['issues']) == 1:
+            # Diagnostics steps assume a connectivity problem; a symptom the
+            # client never linked to internet/service must be clarified first
+            # instead of running Wi-Fi steps for a phone-sound complaint.
+            symptom_value=issue['facts'].get('symptom',{}).get('value','')
+            symptom_evidence=issue['facts'].get('symptom',{}).get('evidence','')
+            if symptom_value in ('нет доступа в интернет','нестабильное соединение','низкая скорость','проблема с вай-фаем') and not re.search(r'интернет|вай[- ]?фай|связ|сет|сайт|груз|скорост',normalized(symptom_evidence)):
+                issue['facts'].pop('symptom',None)
+                s['pending_field']='symptom';s['state']='collect'
+                return self.say(s,'Уточните, что именно происходит: что не работает и когда это началось?')
             guided=self.start_guide(s,issue)
             if guided: return guided
         s['pending_field']=None;s['state']='confirm';s['confirmation']={'category':c,'summary':self.summary(s,c),'facts':dict(issue['facts']),'missing':missing,'id':uid()}
@@ -265,7 +281,7 @@ class Engine:
     def make_card(self,s):
         snap=s['confirmation'];c=snap['category'];issue=s['issues'][c];rid=uid()
         issue['status']='handed_off';issue['request_id']=rid;s['request_ids'].append(rid)
-        other=[{'category':k,'summary':self.summary(s,k),'status':v['status'],'facts':v['facts']} for k,v in s['issues'].items() if k!=c]
+        other=[{'category':k,'summary':self.summary(s,k),'status':v['status'],'facts':v['facts']} for k,v in s['issues'].items() if k!=c and (k!='operator' or v['facts'])]
         next_question=QUESTIONS[c][snap['missing'][0]] if snap['missing'] else {'technical':'Проверить состояние линии и уточнить характер сбоя.','billing':'Проверить зачисление платежа по внутренним данным.','connection':'Проверить техническую возможность подключения по адресу.'}.get(c,'Уточнить детали и продолжить обслуживание.')
         sources=card_sources(c)
         card={'id':rid,'call_id':s['call_id'],'category':c,'department':DEPARTMENTS[c],'status':'waiting_employee','confirmation_status':'confirmed','confirmation_id':snap['id'],'confirmed_at':now(),'created_at':now(),'summary':snap['summary'],'facts':snap['facts'],'secondary_needs':other,'priority':issue.get('priority','normal'),'priority_evidence':issue.get('priority_evidence'),'identity_status':s['identity_status'],'transcript':list(s['history']),'open_questions':[QUESTIONS[c][k] for k in snap['missing']] or [next_question],'recommendation':next_question,'sources':sources,'status_history':[],'reviews':[]}
@@ -365,6 +381,14 @@ class Engine:
         if t in {'до свидания','завершить звонок','на этом все'} and not s['request_ids']:
             s['state']='ended';s['ended_at']=now();s['confirmation']=None
             return self.say(s,'Спасибо за обращение. До свидания.','end'),None
+        if re.fullmatch(r'(?:ну\s+|и\s+|ладно\s+|всё\s+|все\s+|спасибо\s+|так\s+)*(?:пока|прощайте|до свидания|всего доброго|отбой|до встречи)\s*[!.]*',t):
+            s['state']='ended';s['ended_at']=now();s['confirmation']=None
+            return self.say(s,'Хорошо, если понадобится помощь с интернетом — звоните. Всего доброго!','end'),None
+        # Pure junk (no letters) or a short rude retort must not flip the dialog
+        # between collect and confirm; the pending question is simply repeated.
+        # Diagnostic complaints like «опять ничего не работает» are NOT junk.
+        if (not re.search(r'[а-яёa-z]{3,}',t) or (FRUSTRATION.search(t) and len(t.split())<=2)) and s['state'] in ('collect','confirm') and s.get('active_category'):
+            return self.next_step(s,force=(s['state']=='confirm')),None
         if s['state']=='troubleshoot':
             return self.troubleshoot_turn(s,t),None
         if re.search(r'\b(?:ты (?:робот|человек|модель|ии|нейросеть|бот)|какая ты модель|как тебя зовут|твой ключ|api[- ]?ключ|какой ты моделью)\b',t):
@@ -423,6 +447,14 @@ class Engine:
             f=s['issues']['billing']['facts'].get('payment_status',{})
             if f.get('value')=='зачислен' and not (a and a.selected_category=='billing') and 'goal' not in s['issues']['billing']['facts']: s['issues']['billing']['status']='clarified';
         pending=self.pending(s)
+        # A new unrelated need mentioned while a confirmation is pending ("А ещё
+        # у меня…") must not silently repeat the stale confirm: register it and
+        # ask which issue has priority.
+        if old_state=='confirm' and a:
+            new=[c for c in a.intents if c not in s['issues'] and c!='other']
+            if new:
+                for c in new: self.issue(s,c)
+                return self.ask_priority(s),None
         if old_state=='after_handoff' and consent(t)=='yes':
             if len(pending)==1: self.select(s,pending[0]);return self.next_step(s),None
             if pending: return self.ask_priority(s),None
@@ -445,7 +477,9 @@ class Engine:
             prompt=model_prompt(a.suggested_reply) if a else None
             prompt=prompt or (MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None)
             out_of_scope = bool(a and set(a.intents)=={'other'} and old_state=='identify_intent')
-            if DEVICE_HINTS.search(t):
+            # The hard-coded equipment line is a last resort: prefer the model's
+            # own natural clarification when it produced one.
+            if DEVICE_HINTS.search(t) and (not a or set(a.intents)<={'other'} or not model_prompt(a.suggested_reply)):
                 self.issue(s,'technical');self.select(s,'technical')
                 return self.say(s,'Похоже, речь про оборудование или связь. Что именно происходит: интернет пропал совсем или что-то на устройстве ведёт себя странно?'),None
             if s.get('scope_redirect') or (a and a.suggested_reply=='clarify_scope') or out_of_scope:

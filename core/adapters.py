@@ -34,8 +34,22 @@ class MockAI:
             re.search(r'мощн|скорост|быстр|усил|ускор|повыс|увелич|побольше|побыстрее',t)
             and re.search(r'хоч|хотел|нужн|надо|можно|сдела|подключ|перей|переход|повыс|увелич|усил|ускор|дайте|добав',t)
             and not re.search(r'роутер|маршрутизатор|оборудован|приставк',t))
-        if re.search(r'не груз|пропада|пропал|нет интернет|не работа|обрыв|сбой|не ловит|отключил|скорост\w* (?:пада|упал|низк)|медленн|тормоз|долго груз|плохо груз|буфериз|лагает',t) or speed_up:
-            add('technical'); fact('technical','symptom', 'нестабильное соединение' if re.search(r'пропада|обрыв',t) else 'низкая скорость' if speed_up or re.search(r'скорост\w* (?:пада|упал|низк)|медленн|тормоз|долго груз|плохо груз|буфериз|лагает',t) else 'нет доступа в интернет')
+        # A pending free-text goal must not swallow a bare color/indicator word
+        # or a too-short fragment: «Оранжевый» is not a customer goal.
+        GOAL_JUNK=re.compile(r'^(?:оранжев\w*|красн\w*|зелён\w*|зелен\w*|жёлт\w*|желт\w*|бел\w*|син\w*|голуб\w*|горит\w*|мигает\w*|мига\w*|лампочк\w*|индикатор\w*|не знаю|не помню|не скажу|не уверен|да|нет)\b|^.{0,3}$',re.I)
+        # Mirror of the AI-module fix: a technical complaint needs BOTH a
+        # connectivity cue and a trouble word (or an explicit speed complaint),
+        # and a canned symptom requires an explicit connectivity phrase, so
+        # «пропал звук» and «работает, но пропал звук» cannot invent one.
+        conn_cue=re.search(r'интернет\w*|инет\w*|сеть|связ\w*|вай[- ]?фай|wi-?fi|сигнал\w*|трафик\w*|сайт\w*|страниц\w*|не груз|не открыва\w*|скорост\w* (?:упал\w*|пада\w*|низк\w*)|(?:низк\w*|медленн\w*) скорост',t)
+        trouble=re.search(r'пропада\w*|пропал\w*|исчез\w*|обрыв\w*|сбой\w*|не ловит|отключил\w*|отвалил\w*|не работа\w*|не груз|тормоз\w*|лагает\w*|медленн\w*|буфериз\w*|скорост\w* (?:пада|упал|низк)|медленн|\bнет\b',t)
+        if (conn_cue and trouble) or speed_up:
+            add('technical')
+            if re.search(r'пропада|обрыв',t): symptom='нестабильное соединение'
+            elif speed_up or re.search(r'скорост\w* (?:пада|упал|низк)|медленн|тормоз|долго груз|плохо груз|буфериз|лагает',t): symptom='низкая скорость'
+            elif re.search(r'нет интернета|нет доступа|нет связи|интернет\w*.{0,30}не работа\w*|не работа\w*.{0,30}интернет|не груз\w* сайт\w*|не открыва\w*',t): symptom='нет доступа в интернет'
+            else: symptom=None
+            if symptom: fact('technical','symptom',symptom)
             if speed_up: fact('technical','goal','сделать интернет быстрее')
         if re.search(r'оплат|платеж|деньги|баланс|списан',t):
             add('billing')
@@ -65,6 +79,7 @@ class MockAI:
             if active!='technical' and soft and not hard and re.search(r'потому что|так как|из-за|поэтому',t) and set(intents)<={active,'technical'}:
                 intents=[c for c in intents if c!='technical']
             if (answer and not re.match(r'(?:не знаю|не помню|не скажу|не уверен)',answer)
+                    and not GOAL_JUNK.match(answer)
                     and not (set(intents)-{active,'technical'})):
                 fact(active,'goal',raw); add(active)
         # A short response is only interpreted against the pending slot.
@@ -73,7 +88,13 @@ class MockAI:
             elif t.strip(' .!') in ('нет','не виден','не знаю'): fact(active,pending,'не зачислен' if 'знаю' not in t else 'неизвестно'); add(active)
         if active and pending in ('address','goal','contract','symptom','since') and not intents and t.strip(' .!') not in ('да','нет','не знаю','не помню','не скажу'):
             fact(active,pending,text); add(active)
-        if active and pending=='address' and re.search(r'\d',t) and not any(f.key=='address' for f in facts): fact(active,'address',text); add(active)
+        if active and pending=='address' and re.search(r'\d',t) and not any(f.key=='address' for f in facts):
+            clean=text.strip(' .!')
+            for _ in range(3):
+                new=re.sub(r'^(?:ну|и|думаю|да|давайте|так|короче|говор\w*|домой|адрес|мой|наш|вот)\b[,\s]*','',clean,flags=re.I)
+                if new==clean: break
+                clean=new
+            fact(active,'address',clean or text); add(active)
         if active and pending=='devices' and not devices and t.strip(' .!') in ('не знаю','не помню'): fact(active,'devices','неизвестно'); add(active)
         if active and context.get('state')=='confirm' and re.search(r'дом|улиц|адрес|квартир',t) and re.search(r'\d',t):
             old=context['issues'][active]['facts'].get('address',{}).get('value','')
