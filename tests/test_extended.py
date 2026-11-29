@@ -25,6 +25,11 @@ class LocalFactsTests(unittest.TestCase):
         self.assertIn('technical',issues)
         devs=issues['technical']['facts'].get('devices',{}).get('value','')
         self.assertEqual(devs,'ноутбук')
+    def test_no_fabricated_symptom_when_internet_works(self):
+        self.setup_client()
+        self.say('Интернет работает, но пропал звук на телефоне')
+        issues=self.state()['issues']
+        self.assertEqual(issues.get('technical',{}).get('facts',{}).get('symptom',{}).get('value',''),'')
     def test_payment_confirmed_by_plain_words(self):
         self.setup_client()
         self.say('Перед созвоном пропал интернет. Я оплатила интернет, хочу узнать, прошла ли оплата')
@@ -154,5 +159,17 @@ class ExtendedTests(unittest.TestCase):
         third=self.say('Интер.net Коннект ту ми?')
         self.assertNotIn('С этим вопросом я не помогу',second['text'])
         self.assertNotIn('С этим вопросом я не помогу',third['text'])
+        self.assertFalse(self.cards())
+
+    def test_new_billing_topic_replaces_stale_equipment_slot(self):
+        self.setup_client()
+        self.say('У меня вопрос по роутеру')
+        r=self.say('Интернет есть, а баланс узнать можно?')
+        self.assertNotIn('Что именно нужно выяснить по оборудованию?',r['text'])
+        self.assertNotIn('оборудован',r['text'].lower())
+        r=self.say('9388383')
+        session=self.client.get('/v1/calls/c1').json()
+        self.assertEqual(session['active_category'],'billing')
+        self.assertNotIn('equipment',r['text'].lower())
         self.assertFalse(self.cards())
 if __name__=='__main__': unittest.main()

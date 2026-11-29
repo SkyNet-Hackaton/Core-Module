@@ -52,7 +52,9 @@ FRUSTRATION=re.compile(r'\b(?:не понял\w*|не понимает\w*|вы �
 # model wording drift, otherwise the official case A acceptance becomes flaky.
 PAYMENT_OK=re.compile(r'(?:деньги (?:на месте|пришли|дошли|зачислили|вернули)|плат[её]ж (?:зачисле|прошел|прошёл|поступил|отображ|видно|висит|доше[лд]|прише[лд])|вижу плат[её]ж|списали|оплата прошла|оплат[аи] (?:прошл|зачисл)|зачислили)',re.I)
 SYMPTOM_FLAKY=re.compile(r'(?:пропада|то есть то нет|то появляется то|время от времени|периодически|обрыв\w*)',re.I)
-SYMPTOM_OUTAGE=re.compile(r'(?:нет доступа|нет интернета|интернет не работает|не работает интернет|пропал|отвалился|не включается|не подключается)',re.I)
+# «Пропал» counts only for the CONNECTION itself: «пропал звук» при «интернет
+# работает» must NOT become «нет доступа в интернет» (fabricated symptom).
+SYMPTOM_OUTAGE=re.compile(r'(?:нет доступа|нет интернета|интернет не работает|не работает интернет|пропал\s+(?:интернет|доступ|интернет-|сеть|связ)|интернет\s+пропал|отвалил\w*\s+(?:интернет|сеть|инет)|не\s+включается|не\s+подключается)',re.I)
 # A pending free-text goal must not swallow a bare color/indicator word or a
 # too-short fragment: «Оранжевый» is not a customer goal.
 GOAL_JUNK=re.compile(r'^(?:оранжев\w*|красн\w*|зелён\w*|зелен\w*|жёлт\w*|желт\w*|бел\w*|син\w*|голуб\w*|горит\w*|мигает\w*|мига\w*|лампочк\w*|индикатор\w*|не знаю|не помню|не скажу|не уверен|да|нет)\b|^.{0,3}$',re.I)
@@ -204,6 +206,7 @@ class Engine:
             # A single short word with no device stem is not a device list
             # («очко», «фиг»); a real device mention names hardware.
             if f.key=='devices' and len(f.value.split())<3 and len(f.value)<=8 and not re.search(r'роут|модем|телефон|ноут|пристав|телевиз|телек|комп|планш|экран|смартф|айфон|антенн|кабел|\bтв\b|\btv\b',f.value.lower()): continue
+            if f.key=='address' and not re.search(r'\d|улиц|дом|квартир|проспект|переул|шосс|набереж|street|road|avenue|apt\b',f.value.lower()): continue
             # A symptom equal to the WHOLE utterance is a model echo, not an
             # extracted fact («Да хочу дома сигма 51» as symptom); require the
             # value to be a proper excerpt.
@@ -564,15 +567,21 @@ class Engine:
             if new:
                 for c in new: self.issue(s,c)
                 return self.ask_priority(s),None
+        new_intents=[c for c in (a.intents if a else []) if c not in s['issues'] and c!='other']
         accepted=self.apply_analysis(s,a,text,turn)
         # A new unrelated need surfacing mid-collection («…и ещё интернет
         # подключите») must be registered at once, or its facts are silently
         # dropped (category not in issues) and the stale category keeps asking.
         # When it joins an existing pending need, ask which one has priority.
         if a and old_state in ('collect','identify_intent','answer_followup'):
-            fresh=[c for c in a.intents if c not in s['issues'] and c!='other']
-            for c in fresh: self.issue(s,c)
-            if fresh and len(self.pending(s))>1: return self.ask_priority(s),None
+            fresh=new_intents
+            if fresh and old_active and len(a.intents)==1 and old_active not in a.intents:
+                # A clear new intent replaces an unconfirmed active topic;
+                # otherwise the next answer (for example a contract number)
+                # would be captured by the stale slot.
+                self.select(s,fresh[0])
+                return self.next_step(s,force=True),None
+            if old_active and fresh and len(self.pending(s))>1: return self.ask_priority(s),None
         if a and a.action in ('clarify','collect'):
             reply=model_prompt(a.suggested_reply)
             if reply: s['model_reply']=reply
