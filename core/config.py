@@ -24,4 +24,4 @@ FOLLOWUPS={
  'symptom':'Интернет совсем пропал, периодически отключается или просто стал медленнее?',
 }
 # Only generic, non-personal information from the supplied case. No invented tariff data.
-ANSWERS={'payment_methods':{'text':'Способы оплаты описаны на официальном сайте SkyNet в разделе «Способы оплаты». Если вам нужно проверить конкретный платёж, я передам вопрос специалисту.','source':'https://skynet.ru/metody-oplaty/','category':'billing'},'connection_info':{'text':'Информация о подключении размещена на официальном сайте SkyNet. Если хотите, передам вашу заявку специалисту по подключению.','source':'https://skynet.ru/order/','category':'connection'}}
+ANSWERS={'payment_methods':{'text':'Способы оплаты описаны на официальном сайте SkyNet в разделе «Способы оплаты». Если нужно проверить конкретный платёж, передам вопрос специалисту.','source':'https://skynet.ru/metody-oplaty/','category':'billing'},'connection_info':{'text':'Чтобы проверить доступность подключения и актуальные планы, нужен адрес. Откройте официальный раздел подключения или сообщите адрес — специалист проверит условия по нему.','source':'https://skynet.ru/order/','category':'connection'}}

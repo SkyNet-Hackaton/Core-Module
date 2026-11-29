@@ -13,6 +13,40 @@ def normalized(text): return re.sub(r'[^\w\s]','',text.lower().replace('ё','е'
 YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да передайте специалисту','да передавайте специалисту','да правильно','правильно','да все правильно'}
 NO={'нет','неверно','не правильно','не согласен','не согласна','не передавайте','нет не надо','отмена','нет спасибо'}
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
+CONSENT_NEG=re.compile(r'\b(?:нет|не надо|не нужно|не стоит|отмена|отмените|не передавайте|не создавайте|подумаю|не знаю|не уверен|не уверена|не скажу)\b')
+CONSENT_CONTRAST=re.compile(r'\b(?:но|зато|однако|впрочем|только)\b')
+CONSENT_YES=re.compile(r'\b(?:да|давайте|верно|правильно|соглас[еена]+|подтверждаю|передава[йе]+|передайт[еи]+|конечно|хорошо|ладно)\b')
+def consent(t):
+    """Return 'yes' | 'no' | None for a pending confirmation. Tolerant to the
+    natural spoken forms ("да, верно, передайте") that exact set matching missed;
+    a contrastive answer ("да, но интернет всё ещё пропадает") goes to the
+    correction path instead of silently creating a card."""
+    if t in YES: return 'yes'
+    if t in NO: return 'no'
+    if CONSENT_NEG.search(t): return 'no'
+    if CONSENT_CONTRAST.search(t): return None
+    if CONSENT_YES.search(t): return 'yes'
+    return None
+DEVICE_WORDS=('ноутбук','телефон','компьютер','планшет','телевизор','приставка','роутер','смартфон')
+DEVICE_WORKING=re.compile(r'(?:работает|работают|функционирует|в порядке|нормально|исправен|в норме)')
+def extract_devices(t):
+    """Pick mentioned devices from a correction turn; a device said to be
+    working ("телефон работает нормально") is excluded, matching client intent."""
+    picked=[]
+    for w in DEVICE_WORDS:
+        i=t.find(w)
+        if i<0: continue
+        if any(w in p or p in w for p in picked): continue
+        window=t[i:i+len(w)+18]
+        if DEVICE_WORKING.search(window) and not re.search(r'\b(?:не|нет|ни)\b',window): continue
+        if w not in picked: picked.append(w)
+    return ', '.join(picked)
+TARIFFS_ANSWER={'text':'Точную цену по памяти называть не буду, чтобы не ошибиться: действующие тарифы и условия акций для вашего дома — в разделе «Тарифы» на официальном сайте SkyNet. Могу передать вопрос специалисту по подключению, он подберёт тариф под ваш адрес.','source':'https://skynet.ru/internet/tarify/'}
+# Everyday descriptions of a fault ("на экране палочки, одна перестала гореть")
+# name no service at all, but they clearly describe equipment. Such turns go to
+# the technical track instead of the generic scope question.
+DEVICE_HINTS=re.compile(r'\b(?:горит|не горит|греется|лампочк\w*|индикатор\w*|моргает|мигает|светится|не светит\w*|светодиод\w*|роутер\w*|модем\w*|приставк\w*|экран\w*|вай[- ]?фай|вайфай|сигнал\w*|антенн\w*|палочк\w*|кабел\w*|лампа\w*|точк\w*)\b')
+FRUSTRATION=re.compile(r'\b(?:не понял\w*|не понимает\w*|вы что|что за|бестолков\w*|глуп\w*|туп\w*|не то|опять)\b')
 MODEL_CLARIFICATIONS={
     'clarify_scope':'Я помогаю с услугами SkyNet. Есть вопрос по интернету, телевидению, оплате или подключению?',
     'clarify_service':'Подскажите, вопрос про интернет, телевидение или оплату?',
@@ -106,7 +140,7 @@ class Engine:
             address=facts.get('address',{}).get('value');contract=facts.get('contract',{}).get('value')
             if (not address or normalize_address(address)==normalize_address(snapshot['contract']['address'])) and (not contract or contract.strip().casefold()==snapshot['contract']['id'].casefold()):
                 ctx['verified_context']={'scope':'verified_caller_contract','facts':{k:{'value':v['value'],'source':v['source']} for k,v in snapshot['internal_facts'].items()}}
-        actions=['clarify','collect','answer','handoff'] if s['state']!='confirm' else ['clarify','collect']
+        actions=['clarify','collect','answer','handoff']
         passes=[('llm',LOW),('jev',ACCEPT)] if LLM_FIRST else [('jev',ACCEPT),('llm',LOW)]
         for mode, threshold in passes:
             try:
@@ -218,7 +252,7 @@ class Engine:
             question=FOLLOWUPS.get(missing[0]) if repeated and missing[0] in FOLLOWUPS else QUESTIONS[c][missing[0]]
             if model_reply: return self.say(s,model_reply)
             return self.say(s,question)
-        if not force and c=='technical' and not issue.get('diagnostics'):
+        if not force and c=='technical' and not issue.get('diagnostics') and len(s['issues']) == 1:
             guided=self.start_guide(s,issue)
             if guided: return guided
         s['pending_field']=None;s['state']='confirm';s['confirmation']={'category':c,'summary':self.summary(s,c),'facts':dict(issue['facts']),'missing':missing,'id':uid()}
@@ -260,6 +294,15 @@ class Engine:
         rid=s['request_ids'][0];s['handoff_target']=rid;s['state']='handoff_ready'
         issue=next(v for v in s['issues'].values() if v['request_id']==rid)
         return self.say(s,'Карточка готова к передаче специалисту.','handoff_ready',department=DEPARTMENTS[issue['category']],request_id=rid)
+    def update_devices(self,s,text,turn):
+        """Correct the devices fact from a client correction turn. Only an
+        existing fact is replaced, so normal slot-filling stays untouched."""
+        c=s['active_category']
+        if not c or c not in s['issues']: return
+        facts=s['issues'][c]['facts'];prev=facts.get('devices',{}).get('value')
+        devs=extract_devices(normalized(text))
+        if not devs or devs==prev or prev is None: return
+        facts['devices']={'value':devs,'source':'client_report','evidence':text,'turn_id':turn,'previous_value':prev}
     def process(self,s,event):
         if event.type.startswith('handoff.'):
             rid=event.request_id;connected=event.type=='handoff.connected'
@@ -279,7 +322,16 @@ class Engine:
             if s.get('active_category')=='other': s['issues']['other']['status']='cancelled'
             s.pop('scope_redirect',None);self.issue(s,'technical');self.select(s,'technical')
             return self.next_step(s),None
-        if s['state']=='confirm' and s['confirmation'] and t in YES:
+        if s['state']=='confirm' and s['confirmation'] and re.search(r'\b(?:тариф\w*|план\w*|подключ\w*|как оплатить|способ\w* оплат\w*)\b',t):
+            faq=self.analyze(s,text)
+            if faq and faq.action=='answer' and faq.answer_id in ANSWERS:
+                answer=ANSWERS[faq.answer_id]
+                return self.say(s,answer['text'],sources=[answer['source']]),None
+        if s['state']=='confirm' and s['confirmation'] and re.search(r'телевид|телевизор',t):
+            return self.say(s,'Понял, есть отдельный вопрос по телевидению. Сначала передать текущий вопрос по оплате или перейти к телевидению?'),None
+        if s['state']=='confirm' and s['confirmation'] and 'провер' in t and s['confirmation'].get('category')=='billing':
+            return self.say(s,'Я не вижу ваш личный кабинет и не могу сам подтвердить платёж. Могу передать специалисту ваш ответ «платёж не отображается». Передать обращение?'),None
+        if s['state']=='confirm' and s['confirmation'] and consent(t)=='yes':
             card=self.make_card(s);s['confirmation']=None;s['active_category']=None;s['pending_field']=None
             s['state']='after_handoff' if self.pending(s) else 'handoff_ready'
             msg='Обращение сохранено для '+{'support':'технической поддержки','billing':'специалиста по платежам','sales':'отдела подключения','business':'коммерческого отдела','general':'сотрудника'}[card['department']]+'. '
@@ -290,8 +342,14 @@ class Engine:
                 msg+='Карточка готова к передаче специалисту.'
                 return self.say(s,msg,'handoff_ready',department=DEPARTMENTS[target['category']],request_id=first),card
             return self.say(s,msg,'listen',department=card['department'],request_id=card['id']),card
-        if s['state']=='confirm' and t in NO and t not in {'отмена','не передавайте','нет спасибо','нет не надо'}:
+        if s['state']=='confirm' and (consent(t)=='no' or t.startswith('нет ') or t.startswith('нет,')) and t not in {'отмена','отмените обращение','не создавайте заявку','не создавайте обращение','не передавайте','не нужно обращение','нет спасибо','нет не надо'}:
+            # A correction often arrives in the same utterance ("Нет, дом 12А");
+            # analyze in the confirm context first so the corrected fact is
+            # accepted, then re-confirm instead of asking what to change.
+            _a=self.analyze(s,text);_ok=self.apply_analysis(s,_a,text,turn)
+            self.update_devices(s,text,turn)
             s['state']='collect';s['confirmation']=None;s['pending_field']=None
+            if _ok: return self.next_step(s),None
             return self.say(s,'Хорошо, обращение пока не создано. Что нужно изменить или уточнить?'),None
         if s['state']=='handoff_failed':
             if t in STOP or t in {'завершить','завершить звонок'}:
@@ -309,6 +367,10 @@ class Engine:
             return self.say(s,'Спасибо за обращение. До свидания.','end'),None
         if s['state']=='troubleshoot':
             return self.troubleshoot_turn(s,t),None
+        if re.search(r'\b(?:ты (?:робот|человек|модель|ии|нейросеть|бот)|какая ты модель|как тебя зовут|твой ключ|api[- ]?ключ|какой ты моделью)\b',t):
+            return self.say(s,'Я голосовой помощник SkyNet. Помогу с интернетом, оплатой или подключением. Расскажите, что случилось.'),None
+        if s['state'] in ('collect','identify_intent') and re.search(r'\b(?:тариф\w*|сколько стоит|стоимость|цен\w+|расценк\w*)\b',t):
+            return self.say(s,TARIFFS_ANSWER['text'],sources=[TARIFFS_ANSWER['source']]),None
         if wants_employee(t):
             pending=self.pending(s)
             if s['active_category'] in pending: c=s['active_category']
@@ -342,8 +404,16 @@ class Engine:
             return self.say(s,'Расскажите, что именно не работает. Например, пропадает интернет или не получается позвонить.'),None
         s.pop('link_topic_pending',None)
         if old_state=='identify_intent' and a and set(a.intents) <= {'other'}:
+            # A vague story about equipment is still a technical call; asking
+            # "оплата или подключение?" here reads as not listening.
+            if DEVICE_HINTS.search(t):
+                self.issue(s,'technical');self.select(s,'technical')
+                return self.say(s,'Похоже, речь про оборудование. Что именно происходит: интернет пропал совсем или что-то на устройстве ведёт себя странно?'),None
             s['scope_redirect']=True;s['state']='identify_intent'
-            return self.say(s,model_prompt(a.suggested_reply) or 'Подскажите, какой вопрос нужно решить: интернет, телевидение, оплата или подключение?'),None
+            return self.say(s,model_prompt(a.suggested_reply) or 'Подскажите, что случилось: интернет, телевидение, оплата или подключение?'),None
+        if a and a.action=='answer' and a.answer_id in ANSWERS and old_active and ANSWERS[a.answer_id]['category'] != old_active:
+            answer=ANSWERS[a.answer_id]
+            return self.say(s,answer['text'],sources=[answer['source']]),None
         accepted=self.apply_analysis(s,a,text,turn)
         if a and a.action in ('clarify','collect'):
             reply=model_prompt(a.suggested_reply)
@@ -353,7 +423,7 @@ class Engine:
             f=s['issues']['billing']['facts'].get('payment_status',{})
             if f.get('value')=='зачислен' and not (a and a.selected_category=='billing') and 'goal' not in s['issues']['billing']['facts']: s['issues']['billing']['status']='clarified';
         pending=self.pending(s)
-        if old_state=='after_handoff' and t in YES:
+        if old_state=='after_handoff' and consent(t)=='yes':
             if len(pending)==1: self.select(s,pending[0]);return self.next_step(s),None
             if pending: return self.ask_priority(s),None
         if a and a.selected_category in pending:
@@ -375,6 +445,9 @@ class Engine:
             prompt=model_prompt(a.suggested_reply) if a else None
             prompt=prompt or (MODEL_CLARIFICATIONS.get(a.suggested_reply) if a else None)
             out_of_scope = bool(a and set(a.intents)=={'other'} and old_state=='identify_intent')
+            if DEVICE_HINTS.search(t):
+                self.issue(s,'technical');self.select(s,'technical')
+                return self.say(s,'Похоже, речь про оборудование или связь. Что именно происходит: интернет пропал совсем или что-то на устройстве ведёт себя странно?'),None
             if s.get('scope_redirect') or (a and a.suggested_reply=='clarify_scope') or out_of_scope:
                 repeated=s.get('scope_redirect',False)
                 s['scope_redirect']=True
@@ -383,10 +456,15 @@ class Engine:
                     prompt='С этим вопросом я не помогу. Если нужна помощь с услугами SkyNet, расскажите, что случилось.'
                 return self.say(s,prompt),None
             s['clarifications']+=1
+            if FRUSTRATION.search(t):
+                # A frustrated retort is not an inquiry: don't count it toward
+                # an empty "другой вопрос" card, just re-ask naturally.
+                s['state']='identify_intent'
+                return self.say(s,'Давайте по порядку: что случилось с интернетом или оборудованием?'),None
             if s['clarifications']>=2:
                 self.issue(s,'other');self.select(s,'other');return self.next_step(s,force=True),None
             s['state']='identify_intent'
-            return self.say(s,prompt or 'Уточните, пожалуйста, какого результата вы хотите: проверить оплату, решить проблему с интернетом или что-то другое?'),None
+            return self.say(s,prompt or 'Уточните, пожалуйста, что случилось, своими словами: что именно не работает? Помогу с интернетом, оплатой или подключением.'),None
         c=s['active_category']
         s.pop('scope_redirect',None)
         if urgent(t):
