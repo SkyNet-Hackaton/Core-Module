@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from core.api import create_app
 from core.adapters import MockAI
 from core.guides import allowed_guide
-from core.models import Analysis
+from core.models import Analysis,Fact
 
 
 class GuideAI(MockAI):
@@ -14,6 +14,19 @@ class GuideAI(MockAI):
                 'steps':['Выключите и снова включите вай-фай на устройстве.',
                          'Отключитесь от сети и подключитесь заново.',
                          'Перезагрузите устройство.']}
+
+class RouterRegressionAI(MockAI):
+    def analyze(self,text,context,mode,allowed_actions):
+        t=text.lower()
+        if 'кошки' in t:
+            return Analysis(intents=['other'],confidence=.95,action_confidence=.95,action='clarify')
+        if 'роутер' in t or 'оранжев' in t:
+            facts=[]
+            if 'роутер' in t and ('горит' in t or 'светит' in t): facts.append(Fact(category='equipment',key='indicator_state',value='on',evidence=text))
+            if 'оранжев' in t: facts.append(Fact(category='equipment',key='indicator_color',value='orange',evidence=text))
+            if context.get('pending_field')=='goal' and 'провер' in t: facts.append(Fact(category='equipment',key='goal',value=text,evidence=text))
+            return Analysis(intents=['equipment'],confidence=.95,action_confidence=.95,action='collect',facts=facts)
+        return super().analyze(text,context,mode,allowed_actions)
 
 class CoreTests(unittest.TestCase):
     def setUp(self):
@@ -36,6 +49,18 @@ class CoreTests(unittest.TestCase):
         self.assertIn('устройства',self.say('С моего, у меня через час встреча')['text'])
         self.say('На телефоне и ноутбуке');self.say('Да');card=self.cards()[0];self.assertEqual(card['department'],'support');self.assertEqual(card['secondary_needs'][0]['category'],'connection');self.assertEqual(len(self.cards()),1)
         self.say('Да');self.say('улица Тестовая, дом 12');self.say('Да');self.assertEqual({c['department'] for c in self.cards()},{'support','sales'})
+
+    def test_router_indicator_correction_and_secondary_need(self):
+        self.client=self.open_client(RouterRegressionAI());self.start('router')
+        self.say('Роутер горит',call='router')
+        self.say('Оранжевый',call='router')
+        self.say('Нет, неправильно: роутер горит оранжевым',call='router')
+        state=self.client.get('/v1/calls/router').json()
+        self.assertEqual(state['issues']['equipment']['facts']['indicator_color']['value'],'orange')
+        self.assertEqual(state['issues']['equipment']['facts']['indicator_state']['value'],'on')
+        r=self.say('А ещё у моей кошки Wi-Fi нужен срочно',call='router')
+        self.assertEqual(r['state'],'choose_priority')
+        self.assertEqual(self.cards(),[])
     def test_speed_up_request_is_acknowledged_and_asks_devices(self):
         r=self.say('Здравствуйте, я вот хочу интернет сделать более мощным')
         self.assertEqual(r['state'],'collect')
@@ -54,6 +79,35 @@ class CoreTests(unittest.TestCase):
         self.say('Хочу подключить интернет');self.say('улица Тестовая, дом 12');self.event('speech.interrupted');self.say('Да');self.assertEqual(len(self.cards()),0)
     def test_billing(self):
         self.say('Не прошел платеж');self.say('Да');self.assertEqual(self.cards()[0]['department'],'billing')
+    def test_repeated_out_of_scope_does_not_offer_an_empty_card(self):
+        class ScopeAI(MockAI):
+            def analyze(self,text,context,mode,allowed_actions):
+                if text.startswith('Посторонний'):
+                    if mode=='llm':
+                        return Analysis(intents=['other'],confidence=.75,action_confidence=.75,
+                                        action='clarify',suggested_reply='clarify_scope')
+                    return Analysis(confidence=.3,action='clarify')
+                return super().analyze(text,context,mode,allowed_actions)
+        self.client=self.open_client(ScopeAI())
+        self.start('scope')
+        self.assertIn('услугами SkyNet',self.say('Посторонний вопрос','scope')['text'])
+        repeated=self.say('Посторонний вопрос ещё раз','scope')
+        self.assertEqual(repeated['state'],'identify_intent')
+        self.assertNotIn('confirmation_id',repeated)
+        self.assertNotIn('confirmation_id',self.say('Да','scope'))
+        self.assertEqual(self.cards(),[])
+        self.assertEqual(self.say('Не прошел платеж','scope')['state'],'confirm')
+    def test_broad_connection_topic_waits_for_details(self):
+        self.say('А что нужно')
+        reply=self.say('Думаю больше связь')
+        self.assertIn('Интернет пропадает',reply['text'])
+        self.assertNotIn('confirmation_id',reply)
+        self.assertEqual(self.say('Да')['state'],'identify_intent')
+        self.assertEqual(self.cards(),[])
+        reply=self.say('Нет интернета на ноутбуке')
+        self.assertEqual(reply['state'],'confirm')
+        self.say('Да, всё верно')
+        self.assertEqual(self.cards()[0]['department'],'support')
     def test_equipment_goal_keeps_expanded_answer(self):
         self.start('router')
         self.say('Хочу взять новый роутер, но не знаю, какой подойдёт','router')
@@ -94,7 +148,7 @@ class CoreTests(unittest.TestCase):
             def analyze(self,text,context,mode,actions):
                 if mode=='jev': return Analysis(confidence=.3,action_confidence=.3)
                 return super().analyze(text,context,mode,actions)
-        self.client=self.open_client(Hybrid());self.start('llm');self.say('Нет интернета на телефоне','llm');s=self.client.get('/v1/calls/llm').json();self.assertEqual([d['mode'] for d in s['decisions']],['jev','llm'])
+        self.client=self.open_client(Hybrid());self.start('llm');self.say('Нет интернета на телефоне','llm');s=self.client.get('/v1/calls/llm').json();self.assertEqual([d['mode'] for d in s['decisions']],['llm'])
     def test_troubleshoot_answer_expanded_variants(self):
         from core.engine import troubleshoot_answer,normalized
         cases={'Роутер перезагрузил, интернет появился':'yes',

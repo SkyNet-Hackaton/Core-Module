@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .models import VoiceEvent,StatusUpdate,Review,RuleDraft,DemoVerification,CallbackSchedule,EmployeeTurn
 from .internal import DemoInternalSystems
-from .knowledge import catalog
+from .knowledge import catalog,with_card_sources
 from .engine import Engine,uid,now
 from .policy import redact
 from .adapters import build_ai
@@ -154,10 +154,10 @@ def create_app(path=None,ai=None,identity_token=None,auth_enabled=None,auth_toke
     def knowledge_catalog(): return catalog()
     @app.get('/v1/crm/requests')
     def requests(department:str|None=None,status:str|None=None):
-        with store.transaction(): return [r for r in store.all('request') if (not department or r['department']==department) and (not status or r['status']==status)]
+        with store.transaction(): return [with_card_sources(r) for r in store.all('request') if (not department or r['department']==department) and (not status or r['status']==status)]
     @app.get('/v1/crm/requests/{request_id}')
     def request(request_id:str):
-        with store.transaction(): return required('request',request_id)
+        with store.transaction(): return with_card_sources(required('request',request_id))
     @app.get('/v1/crm/drafts')
     def drafts():
         with store.transaction(): return [{'call_id':s['call_id'],'category':c,'facts':v['facts'],'confirmation_status':'unconfirmed'} for s in store.all('session') for c,v in s['issues'].items() if v['status']=='pending' and s['state'] in ('ended','handoff_ready')]
