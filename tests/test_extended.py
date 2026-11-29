@@ -172,4 +172,68 @@ class ExtendedTests(unittest.TestCase):
         self.assertEqual(session['active_category'],'billing')
         self.assertNotIn('equipment',r['text'].lower())
         self.assertFalse(self.cards())
+
+    def test_plain_no_cancels_commercial_and_new_wifi_question_starts_clean(self):
+        self.setup_client()
+        self.say('Что можете предложить?')
+        self.say('Есть ли ещё что')
+        self.say('No')
+        refused=self.say('NOOO')
+        self.assertEqual(refused['state'],'identify_intent')
+        self.assertEqual(refused['request_ids'],[])
+        state=self.client.get('/v1/calls/c1').json()
+        self.assertIsNone(state['pending_action'])
+        self.assertIsNone(state['selected_category'])
+        self.assertIsNone(state['active_category'])
+        self.assertFalse(state['issues'].get('commercial',{}).get('facts',{}).get('goal'))
+        self.assertFalse(self.cards())
+        reply=self.say('Помогите мне включить Wi-Fi на телефоне')
+        self.assertNotEqual(reply['state'],'confirm')
+        self.assertNotIn('Передать это обращение специалисту?',reply['text'])
+        self.assertFalse(self.cards())
+
+    def test_greeting_routes_to_a_service_without_inventing_a_fault(self):
+        self.setup_client()
+        greeting=self.say('Привет')
+        self.assertIn('интернет',greeting['text'].casefold())
+        self.assertIn('подключение',greeting['text'].casefold())
+        self.assertNotIn('что именно не работает',greeting['text'].casefold())
+        payment=self.say('Хочу проверить оплату')
+        self.assertIn('Платёж',payment['text'])
+        self.assertFalse(self.cards())
+
+    def test_answer_general_after_equipment_question_does_not_confirm(self):
+        class BoundedFAQ(MockAI):
+            def analyze(self,text,context,mode,actions):
+                if text=='Роутеры продаёте?':
+                    return Analysis(intents=['equipment'],confidence=.95,action_confidence=.95,action='collect',facts=[])
+                if text=='Да, хочу узнать, продаются ли они у вас, но не у специалиста':
+                    return Analysis(intents=['equipment'],confidence=.95,action_confidence=.95,action='answer_general',suggested_reply='Уточнённых данных о продаже роутеров нет. Официальная информация об оборудовании: https://skynet.ru/internet/oborudovanie/',source_ids=['skynet_equipment'])
+                return super().analyze(text,context,mode,actions)
+        self.setup_client(BoundedFAQ())
+        self.say('Роутеры продаёте?')
+        reply=self.say('Да, хочу узнать, продаются ли они у вас, но не у специалиста')
+        self.assertEqual(reply['state'],'collect')
+        self.assertNotIn('Передать это обращение специалисту?',reply['text'])
+        self.assertNotIn('Не буду создавать обращение',reply['text'])
+        self.assertIn('https://skynet.ru/internet/oborudovanie/',reply['text'])
+        self.assertEqual(reply['sources'],['https://skynet.ru/internet/oborudovanie/'])
+        self.assertFalse(self.cards())
+
+    def test_technical_correction_closes_stale_equipment_issue(self):
+        class CorrectionAI(MockAI):
+            def analyze(self,text,context,mode,actions):
+                if text=='Роутер горит оранжевым':
+                    return Analysis(intents=['equipment'],confidence=.95,action_confidence=.95,action='collect',facts=[])
+                if text=='Нет, проблема в интернете, пропал':
+                    return Analysis(intents=['technical'],confidence=.95,action_confidence=.95,action='collect',facts=[{'category':'technical','key':'symptom','value':'нет доступа в интернет','evidence':text}])
+                return super().analyze(text,context,mode,actions)
+        self.setup_client(CorrectionAI())
+        self.say('Роутер горит оранжевым')
+        reply=self.say('Нет, проблема в интернете, пропал')
+        state=self.client.get('/v1/calls/c1').json()
+        self.assertEqual(state['issues']['equipment']['status'],'cancelled')
+        self.assertEqual(state['active_category'],'technical')
+        self.assertNotIn('equipment',reply['text'].lower())
+        self.assertFalse(self.cards())
 if __name__=='__main__': unittest.main()

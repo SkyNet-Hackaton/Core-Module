@@ -2,7 +2,7 @@ from datetime import datetime,timezone
 from uuid import uuid4
 import re
 from .policy import redact,wants_employee,urgent,BASE_POLICIES
-from .knowledge import approved_ids,card_sources
+from .knowledge import approved_ids,approved_sources,card_sources
 from .guides import allowed_guide
 from .internal import normalize_address
 from .config import HIGH,LOW,ACCEPT,LLM_FIRST,DEPARTMENTS,LABELS,QUESTIONS,REQUIRED,ANSWERS,FOLLOWUPS
@@ -13,6 +13,7 @@ def uid(): return str(uuid4())
 def normalized(text): return re.sub(r'[^\w\s]','',text.lower().replace('ё','е')).strip()
 YES={'да','да все верно','все верно','верно','подтверждаю','согласен','согласна','да передавайте','да передайте','да передайте специалисту','да передавайте специалисту','да правильно','правильно','да все правильно'}
 NO={'нет','неверно','не правильно','не согласен','не согласна','не передавайте','нет не надо','отмена','нет спасибо'}
+CANCEL={'отмена','отмените обращение','не создавайте заявку','не создавайте обращение','не передавайте','не нужно обращение','нет спасибо','нет не надо'}
 STOP={'не хочу','не надо','больше ничего','нет спасибо','до свидания','на этом все','нет','все'}
 CONSENT_NEG=re.compile(r'\b(?:нет|не надо|не нужно|не стоит|отмена|отмените|не передавайте|не создавайте|подумаю|не знаю|не уверен|не уверена|не скажу)\b')
 CONSENT_CONTRAST=re.compile(r'\b(?:но|зато|однако|впрочем|только)\b')
@@ -28,6 +29,10 @@ def consent(t):
     if CONSENT_CONTRAST.search(t): return None
     if CONSENT_YES.search(t): return 'yes'
     return None
+
+def plain_decline(text):
+    """A standalone decline cancels a pending handoff, including spoken No."""
+    return text in NO or text in CANCEL or bool(re.fullmatch(r'no+', text, re.I))
 DEVICE_WORDS=('ноутбук','телефон','компьютер','планшет','телевизор','приставка','роутер','смартфон')
 DEVICE_WORKING=re.compile(r'(?:работает|работают|функционирует|в порядке|нормально|исправен|в норме)')
 def extract_devices(t):
@@ -78,7 +83,9 @@ def bounded_prompt(text):
     value=' '.join(text.split()).strip()
     if not value or len(value)>240: return None
     lowered=value.casefold()
-    if any(x in lowered for x in ('http://','https://','парол','код из смс','номер карты','api-ключ','секрет')): return None
+    if any(x in lowered for x in ('парол','код из смс','номер карты','api-ключ','секрет')): return None
+    urls=re.findall(r'https?://[^\s)]+',value,flags=re.I)
+    if any(not re.match(r'https://(?:[^/]+\.)?skynet\.ru(?:/|$)',u,re.I) for u in urls): return None
     return value
 LINK_TOPIC={'связь','связи','связью','связьюто'}
 LINK_FILLERS={'я','думаю','ну','больше','скорее','наверное','вопрос','проблема','по','про','со','именно','с'}
@@ -126,7 +133,7 @@ def troubleshoot_answer(text):
 class Engine:
     def __init__(self,ai,internal=None): self.ai=ai; self.internal=internal
     def start(self,event,rules):
-        s={'call_id':event.call_id,'state':'identify_intent','started_at':now(),'ended_at':None,'active_category':None,'pending_field':None,'issues':{},'history':[],'decisions':[],'request_ids':[],'confirmation':None,'clarifications':0,'identity_status':'unverified','rules':rules,'interrupted':False,'handoff':{},'priority_attempts':0}
+        s={'call_id':event.call_id,'state':'identify_intent','started_at':now(),'ended_at':None,'active_category':None,'selected_category':None,'pending_action':None,'pending_field':None,'issues':{},'history':[],'decisions':[],'request_ids':[],'confirmation':None,'clarifications':0,'identity_status':'unverified','rules':rules,'interrupted':False,'handoff':{},'priority_attempts':0}
         if self.internal:
             s['identity'],s['candidate_contract_ids']=self.internal.match(event.caller_phone)
         return s,self.say(s,'Здравствуйте! Вы позвонили в SkyNet. Чем могу помочь?', 'listen')
@@ -142,7 +149,7 @@ class Engine:
             return QUESTIONS[c][s['pending_field']]
         return ''
     def select(self,s,c):
-        s['active_category']=c;s['pending_field']=None;s['state']='collect';s['confirmation']=None;s['clarifications']=0
+        s['active_category']=c;s['selected_category']=c;s['pending_action']=None;s['pending_field']=None;s['state']='collect';s['confirmation']=None;s['clarifications']=0
     def summary(self,s,c):
         issue=s['issues'][c]; facts=issue['facts']; display={'symptom':'проблема','devices':'устройства','address':'адрес','since':'когда началось','goal':'цель','payment_status':'платёж (со слов клиента)','contract':'указанный договор'}
         return LABELS[c]+(' — '+ '; '.join(f'{display.get(k,k)}: {v["value"]}' for k,v in facts.items()) if facts else '')
@@ -424,7 +431,19 @@ class Engine:
                 msg+='Карточка готова к передаче специалисту.'
                 return self.say(s,msg,'handoff_ready',department=DEPARTMENTS[target['category']],request_id=first),card
             return self.say(s,msg,'listen',department=card['department'],request_id=card['id']),card
-        if s['state']=='confirm' and (consent(t)=='no' or t.startswith('нет ') or t.startswith('нет,')) and t not in {'отмена','отмените обращение','не создавайте заявку','не создавайте обращение','не передавайте','не нужно обращение','нет спасибо','нет не надо'}:
+        if s['state']=='confirm' and plain_decline(t):
+            category=s.get('confirmation',{}).get('category') or s.get('active_category')
+            if category in s['issues'] and s['issues'][category]['status']=='pending':
+                s['issues'][category]['status']='cancelled'
+                s['issues'][category]['facts'].pop('goal',None)
+            s['confirmation']=None
+            s['active_category']=None
+            s['pending_field']=None
+            s['pending_action']=None
+            s['selected_category']=None
+            s['state']='identify_intent'
+            return self.say(s,'Хорошо, не буду передавать это обращение. Чем ещё могу помочь?'),None
+        if s['state']=='confirm' and (consent(t)=='no' or t.startswith('нет ') or t.startswith('нет,')):
             # A correction often arrives in the same utterance ("Нет, дом 12А");
             # analyze in the confirm context first so the corrected fact is
             # accepted, then re-confirm instead of asking what to change.
@@ -513,6 +532,16 @@ class Engine:
         # the canonical analysis is available.
         a=self.analyze(s,text)
         topic_switch=bool(s.get('scope_redirect') and a and 'connection' in a.intents)
+        if (a and old_active=='equipment' and 'technical' in a.intents
+                and 'equipment' not in a.intents):
+            equipment=s['issues'].get('equipment')
+            if equipment and equipment.get('status')=='pending':
+                equipment['status']='cancelled'
+                equipment['facts'].clear()
+            s['active_category']=None
+            s['selected_category']=None
+            s['pending_field']=None
+            s['confirmation']=None
         if topic_switch:
             # Discard only unconfirmed technical collection state. Confirmed
             # CRM requests and other historical issues remain untouched.
@@ -534,7 +563,7 @@ class Engine:
                 reply=bounded_prompt(a.suggested_reply) or 'Могу кратко объяснить общий принцип. Если вопрос про SkyNet, уточните интернет, телевидение, оплату или подключение.'
                 if a.action=='friendly_redirect' and not reply.casefold().endswith(('подключение.','подключение?')):
                     reply += ' Если вопрос про SkyNet, уточните интернет, телевидение, оплату или подключение.'
-            return self.say(s,reply),None
+            return self.say(s,reply,sources=approved_sources(a.source_ids)),None
         if s.get('scope_redirect') and (not a or set(a.intents)<={'other'}):
             return self.say(s,(model_prompt(a.suggested_reply) if a else None) or 'Подскажите, вопрос про интернет, телевидение, оплату или подключение?'),None
         if topic_switch:
@@ -633,7 +662,7 @@ class Engine:
             if s['clarifications']>=2:
                 self.issue(s,'other');self.select(s,'other');return self.next_step(s,force=True),None
             s['state']='identify_intent'
-            return self.say(s,prompt or 'Уточните, пожалуйста, что случилось, своими словами: что именно не работает? Помогу с интернетом, оплатой или подключением.'),None
+            return self.say(s,prompt or 'Уточните, пожалуйста, чем помочь: интернет, телевидение, оплата или подключение?'),None
         c=s['active_category']
         s.pop('scope_redirect',None)
         if urgent(t):

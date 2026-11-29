@@ -42,7 +42,7 @@ class IntegrationTests(unittest.TestCase):
         class AI(MockAI):
             def analyze(self,*args):
                 a=super().analyze(*args);a.source_ids=['payment_methods','connection_info','https://evil.invalid','payment_methods'];a.suggested_reply='Компенсация 5000 рублей';return a
-        self.setup_client(ai=AI());self.start();self.say('Не прошел платеж');self.assertNotIn('5000',self.say('Да')['text']);c=self.card();self.assertEqual(c['knowledge_refs'],['payment_methods']);self.assertNotIn('evil',str(c));self.assertEqual(len(self.client.get('/v1/knowledge/catalog').json()),2)
+        self.setup_client(ai=AI());self.start();self.say('Не прошел платеж');self.assertNotIn('5000',self.say('Да')['text']);c=self.card();self.assertEqual(c['knowledge_refs'],['payment_methods']);self.assertNotIn('evil',str(c));self.assertEqual(len(self.client.get('/v1/knowledge/catalog').json()),11)
     def test_callback_and_employee_quality_lifecycle(self):
         self.setup_client();self.start();c=self.ready();url='/v1/crm/requests/'+c['id'];body={'scheduled_at':(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat(),'note':'Перезвонить'}
         self.assertEqual(self.client.post(url+'/callback',json={'scheduled_at':'2025-01-01T10:00:00Z','note':'x'}).status_code,422)
