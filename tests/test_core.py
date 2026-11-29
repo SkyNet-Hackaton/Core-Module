@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from core.api import create_app
 from core.adapters import MockAI
 from core.guides import allowed_guide
-from core.models import Analysis
+from core.models import Analysis,Fact
 
 
 class GuideAI(MockAI):
@@ -14,6 +14,19 @@ class GuideAI(MockAI):
                 'steps':['Выключите и снова включите вай-фай на устройстве.',
                          'Отключитесь от сети и подключитесь заново.',
                          'Перезагрузите устройство.']}
+
+class RouterRegressionAI(MockAI):
+    def analyze(self,text,context,mode,allowed_actions):
+        t=text.lower()
+        if 'кошки' in t:
+            return Analysis(intents=['other'],confidence=.95,action_confidence=.95,action='clarify')
+        if 'роутер' in t or 'оранжев' in t:
+            facts=[]
+            if 'роутер' in t and ('горит' in t or 'светит' in t): facts.append(Fact(category='equipment',key='indicator_state',value='on',evidence=text))
+            if 'оранжев' in t: facts.append(Fact(category='equipment',key='indicator_color',value='orange',evidence=text))
+            if context.get('pending_field')=='goal' and 'провер' in t: facts.append(Fact(category='equipment',key='goal',value=text,evidence=text))
+            return Analysis(intents=['equipment'],confidence=.95,action_confidence=.95,action='collect',facts=facts)
+        return super().analyze(text,context,mode,allowed_actions)
 
 class CoreTests(unittest.TestCase):
     def setUp(self):
@@ -36,6 +49,18 @@ class CoreTests(unittest.TestCase):
         self.assertIn('устройства',self.say('С моего, у меня через час встреча')['text'])
         self.say('На телефоне и ноутбуке');self.say('Да');card=self.cards()[0];self.assertEqual(card['department'],'support');self.assertEqual(card['secondary_needs'][0]['category'],'connection');self.assertEqual(len(self.cards()),1)
         self.say('Да');self.say('улица Тестовая, дом 12');self.say('Да');self.assertEqual({c['department'] for c in self.cards()},{'support','sales'})
+
+    def test_router_indicator_correction_and_secondary_need(self):
+        self.client=self.open_client(RouterRegressionAI());self.start('router')
+        self.say('Роутер горит',call='router')
+        self.say('Оранжевый',call='router')
+        self.say('Нет, неправильно: роутер горит оранжевым',call='router')
+        state=self.client.get('/v1/calls/router').json()
+        self.assertEqual(state['issues']['equipment']['facts']['indicator_color']['value'],'orange')
+        self.assertEqual(state['issues']['equipment']['facts']['indicator_state']['value'],'on')
+        r=self.say('А ещё у моей кошки Wi-Fi нужен срочно',call='router')
+        self.assertEqual(r['state'],'choose_priority')
+        self.assertEqual(self.cards(),[])
     def test_speed_up_request_is_acknowledged_and_asks_devices(self):
         r=self.say('Здравствуйте, я вот хочу интернет сделать более мощным')
         self.assertEqual(r['state'],'collect')

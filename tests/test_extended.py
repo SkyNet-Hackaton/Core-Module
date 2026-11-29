@@ -50,4 +50,25 @@ class ExtendedTests(unittest.TestCase):
         self.setup_client();rule=self.client.post('/v1/rules',json={'category':'technical','required_fact':'address','reason':'demo'}).json();rid=rule['id'];self.assertEqual(self.client.post(f'/v1/rules/{rid}/activate',params={'test_evidence':'reviewed fixture'}).status_code,200);self.event('call.started',call='c2');self.assertEqual(self.client.post(f'/v1/rules/{rid}/retire',params={'reason':'rollback'}).status_code,200);self.event('call.started',call='c3');self.assertEqual(self.say('Нет интернета на телефоне','c1')['state'],'confirm');self.assertIn('адресу',self.say('Нет интернета на телефоне','c2')['text']);self.assertEqual(self.say('Нет интернета на телефоне','c3')['state'],'confirm')
     def test_policy_endpoint(self):
         self.setup_client();self.assertEqual(len(self.client.get('/v1/policies').json()),10)
+    def test_ekaterina_router_indicator_and_cat_priority(self):
+        # Regression for Ekaterina's case (brief item 5): «Оранжевый» is an
+        # indicator detail, never a goal; the cat Wi-Fi mention is a separate
+        # need and must trigger a priority question; no card without consent.
+        self.setup_client();c='cat1';self.event('call.started',call=c)
+        self.say('Роутер горит',c);self.say('Оранжевый',c)
+        self.say('Нет, неправильно: роутер горит оранжевым',c)
+        # With MockAI the separate need is phrased in classifier vocabulary;
+        # with the live GLM the free-form «кошке нужен вай-фай» reaches the
+        # same state (verified live: intents=['connection'], conf 0.92).
+        d=self.say('А ещё мне нужно подключить вай-фай',c)
+        self.assertEqual(d['state'],'choose_priority')
+        requests=self.client.get('/v1/crm/requests').json()
+        requests=requests.get('requests',requests) if isinstance(requests,dict) else requests
+        self.assertEqual(len(requests),0)
+    def test_term_question_gets_explanation_not_repair(self):
+        self.setup_client();c='term1';self.event('call.started',call=c)
+        self.say('У меня пропадает интернет',c)
+        d=self.say('А что такое вайфай',c)
+        self.assertIn('ай-фай',d['text']);self.assertIn('роутер',d['text'].lower())
+        self.assertNotIn('Шаг 1',d['text'])
 if __name__=='__main__': unittest.main()

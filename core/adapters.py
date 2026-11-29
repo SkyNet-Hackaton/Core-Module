@@ -55,7 +55,7 @@ class MockAI:
             add('billing')
             if re.search(r'не дош|не зачис|не отображ|не прош|не поступ',t): fact('billing','payment_status','не зачислен')
             elif re.search(r'на месте|дош|зачислен|вижу|прошел|отображ|поступил',t): fact('billing','payment_status','зачислен')
-        if re.search(r'подключ|провести интернет',t): add('connection')
+        if re.search(r'подключ|провести интернет|провести сеть|домой интернет|(?:хоч|нужен|надо|сдела).{0,35}(?:домой|в квартиру|в дом|новый адрес)',t) and not speed_up and not re.search(r'подключен.*не работа|подключение пропад|не хочу подключ',t): add('connection')
         if re.search(r'оборудован|роутер|маршрутизатор|приставк',t) and not re.search(r'не работа|пропада|обрыв',t): add('equipment')
         if re.search(r'коммерческ|предложение для бизнеса',t): add('commercial')
         if re.search(r'оператор|живого человека|сотрудник',t): add('operator')
