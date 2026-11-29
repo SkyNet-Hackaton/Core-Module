@@ -4,7 +4,9 @@ LOW=float(os.getenv('JEV_LOW','0.60'))
 # Fast demo mode: accept a confident JEV result without waiting for the cloud LLM.
 # Defaults to HIGH, so normal deployments keep the two-stage fallback.
 ACCEPT=float(os.getenv('JEV_ACCEPT', str(HIGH)))
-LLM_FIRST=os.getenv('CORE_LLM_FIRST','0')=='1'
+# GLM is the primary semantic interpreter; JEV remains the fallback path.
+# Set CORE_LLM_FIRST=0 only for a deliberate JEV-first benchmark.
+LLM_FIRST=os.getenv('CORE_LLM_FIRST','1')=='1'
 if not 0 <= LOW < HIGH <= 1: raise ValueError('Invalid thresholds')
 if not 0 <= ACCEPT <= 1: raise ValueError('Invalid JEV_ACCEPT')
 DEPARTMENTS={'technical':'support','billing':'billing','connection':'sales','equipment':'support','commercial':'business','operator':'general','other':'general'}
