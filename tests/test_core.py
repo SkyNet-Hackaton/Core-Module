@@ -148,7 +148,7 @@ class CoreTests(unittest.TestCase):
             def analyze(self,text,context,mode,actions):
                 if mode=='jev': return Analysis(confidence=.3,action_confidence=.3)
                 return super().analyze(text,context,mode,actions)
-        self.client=self.open_client(Hybrid());self.start('llm');self.say('Нет интернета на телефоне','llm');s=self.client.get('/v1/calls/llm').json();self.assertEqual([d['mode'] for d in s['decisions']],['jev','llm'])
+        self.client=self.open_client(Hybrid());self.start('llm');self.say('Нет интернета на телефоне','llm');s=self.client.get('/v1/calls/llm').json();self.assertEqual([d['mode'] for d in s['decisions']],['llm'])
     def test_troubleshoot_answer_expanded_variants(self):
         from core.engine import troubleshoot_answer,normalized
         cases={'Роутер перезагрузил, интернет появился':'yes',

@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 
 Category = Literal['technical','billing','connection','equipment','commercial','operator','other']
-Action = Literal['clarify','collect','answer','handoff','unknown']
+Action = Literal['clarify','collect','answer','answer_general','friendly_redirect','refuse_sensitive','handoff','unknown']
 
 class Fact(BaseModel):
     model_config = ConfigDict(extra='forbid')

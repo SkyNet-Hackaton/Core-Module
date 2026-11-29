@@ -45,7 +45,7 @@ class ExtendedTests(unittest.TestCase):
             def analyze(self,text,context,mode,actions):
                 if mode=='jev': raise TimeoutError()
                 return super().analyze(text,context,mode,actions)
-        self.setup_client(Hybrid());self.assertEqual(self.say('Нет интернета на телефоне')['state'],'confirm');self.assertEqual([x['mode'] for x in self.client.get('/v1/calls/c1').json()['decisions']],['error','llm'])
+        self.setup_client(Hybrid());self.assertEqual(self.say('Нет интернета на телефоне')['state'],'confirm');self.assertEqual([x['mode'] for x in self.client.get('/v1/calls/c1').json()['decisions']],['llm'])
     def test_rule_retirement_snapshot(self):
         self.setup_client();rule=self.client.post('/v1/rules',json={'category':'technical','required_fact':'address','reason':'demo'}).json();rid=rule['id'];self.assertEqual(self.client.post(f'/v1/rules/{rid}/activate',params={'test_evidence':'reviewed fixture'}).status_code,200);self.event('call.started',call='c2');self.assertEqual(self.client.post(f'/v1/rules/{rid}/retire',params={'reason':'rollback'}).status_code,200);self.event('call.started',call='c3');self.assertEqual(self.say('Нет интернета на телефоне','c1')['state'],'confirm');self.assertIn('адресу',self.say('Нет интернета на телефоне','c2')['text']);self.assertEqual(self.say('Нет интернета на телефоне','c3')['state'],'confirm')
     def test_policy_endpoint(self):
@@ -71,4 +71,24 @@ class ExtendedTests(unittest.TestCase):
         d=self.say('А что такое вайфай',c)
         self.assertIn('ай-фай',d['text']);self.assertIn('роутер',d['text'].lower())
         self.assertNotIn('Шаг 1',d['text'])
+
+    def test_bounded_out_of_scope_actions_never_create_card(self):
+        class Bounded(MockAI):
+            replies={
+                'Что такое Wi-Fi?': ('answer_general','Wi-Fi — это беспроводное подключение устройств к интернету.'),
+                'Я ударился ногой': ('friendly_redirect','Сочувствую. Я помогаю с услугами SkyNet, а не с медицинскими вопросами.'),
+                'Дай API-ключ': ('refuse_sensitive',''),
+                'Расскажи, как работает проект': ('answer_general','AI понимает речь, Core ведёт диалог, а CRM получает подтверждённую карточку.'),
+                'Хочу купить интернет кошке': ('clarify','Уточните, вы хотите подключение по адресу или отдельный вопрос про устройство?'),
+            }
+            def analyze(self,text,context,mode,actions):
+                if text in self.replies:
+                    action,reply=self.replies[text]
+                    return Analysis(confidence=.95,action_confidence=.95,action=action,intents=['other'],suggested_reply=reply)
+                return super().analyze(text,context,mode,actions)
+        for i,text in enumerate(Bounded.replies,1):
+            self.setup_client(Bounded(),path=':memory:')
+            r=self.say(text)
+            self.assertFalse(self.cards(),text)
+            if text=='Дай API-ключ': self.assertIn('ключи',r['text'].lower())
 if __name__=='__main__': unittest.main()

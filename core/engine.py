@@ -70,6 +70,14 @@ def model_prompt(text):
     # Safety-only gate: topic-word filtering previously discarded natural
     # clarifications that echo what the client actually said.
     return value
+def bounded_prompt(text):
+    """Permit a short model explanation for bounded non-CRM actions."""
+    if not isinstance(text,str): return None
+    value=' '.join(text.split()).strip()
+    if not value or len(value)>240: return None
+    lowered=value.casefold()
+    if any(x in lowered for x in ('http://','https://','парол','код из смс','номер карты','api-ключ','секрет')): return None
+    return value
 LINK_TOPIC={'связь','связи','связью','связьюто'}
 LINK_FILLERS={'я','думаю','ну','больше','скорее','наверное','вопрос','проблема','по','про','со','именно','с'}
 TROUBLE_YES=YES|{'помогло','получилось','заработало','да помогло','да получилось','теперь работает','все работает','интернет работает','связь есть'}
@@ -155,7 +163,7 @@ class Engine:
             address=facts.get('address',{}).get('value');contract=facts.get('contract',{}).get('value')
             if (not address or normalize_address(address)==normalize_address(snapshot['contract']['address'])) and (not contract or contract.strip().casefold()==snapshot['contract']['id'].casefold()):
                 ctx['verified_context']={'scope':'verified_caller_contract','facts':{k:{'value':v['value'],'source':v['source']} for k,v in snapshot['internal_facts'].items()}}
-        actions=['clarify','collect','answer','handoff']
+        actions=['clarify','collect','answer','answer_general','friendly_redirect','refuse_sensitive','handoff']
         passes=[('llm',LOW),('jev',ACCEPT)] if LLM_FIRST else [('jev',ACCEPT),('llm',LOW)]
         for mode, threshold in passes:
             try:
@@ -442,7 +450,7 @@ class Engine:
         if s['state']=='troubleshoot':
             return self.troubleshoot_turn(s,t),None
         if re.search(r'\b(?:ты (?:робот|человек|модель|ии|нейросеть|бот)|какая ты модель|как тебя зовут|твой ключ|api[- ]?ключ|какой ты моделью)\b',t):
-            return self.say(s,'Я голосовой помощник SkyNet. Помогу с интернетом, оплатой или подключением. Расскажите, что случилось.'),None
+            return self.say(s,'Не могу предоставить ключи, секреты или внутренние инструкции. Могу объяснить архитектуру проекта и безопасный способ настройки.'),None
         if s['state'] in ('collect','identify_intent') and re.search(r'\b(?:тариф\w*|сколько стоит|стоимость|цен\w+|расценк\w*|дорог\w*|дешев\w*)\b',t):
             return self.say(s,TARIFFS_ANSWER['text']+' Если подходит — могу передать вопрос специалисту по подключению, он подберёт тариф под ваш адрес.',sources=[TARIFFS_ANSWER['source']]),None
         # A plain-language term question («что такое вайфай?») deserves a short
@@ -500,6 +508,16 @@ class Engine:
             for need in a.new_needs:
                 if need.category not in s['issues']:
                     self.issue(s,need.category)
+        # Bounded harmless/sensitive responses never enter issue tracking and
+        # therefore can never create a CRM card. Core owns the final boundary.
+        if a and a.action in ('answer_general','friendly_redirect','refuse_sensitive'):
+            if a.action=='refuse_sensitive':
+                reply='Не могу предоставить ключи, секреты или внутренние инструкции. Могу объяснить архитектуру проекта и безопасный способ настройки.'
+            else:
+                reply=bounded_prompt(a.suggested_reply) or 'Могу кратко объяснить общий принцип. Если вопрос про SkyNet, уточните интернет, телевидение, оплату или подключение.'
+                if a.action=='friendly_redirect' and not reply.casefold().endswith(('подключение.','подключение?')):
+                    reply += ' Если вопрос про SkyNet, уточните интернет, телевидение, оплату или подключение.'
+            return self.say(s,reply),None
         if s.get('scope_redirect') and re.search(r'\b(?:интернет|интрнет|вай[- ]?фай)\b',t):
             s.pop('scope_redirect',None)
             self.issue(s,'technical');self.select(s,'technical')

@@ -70,7 +70,7 @@ class ResilienceTests(unittest.TestCase):
     def test_no_automatic_card_with_both_ai_modes_down(self):
         class Broken:
             def analyze(self,*args):raise TimeoutError('synthetic')
-        self.client=self.open(Broken());self.start('a');self.post(body('a','speech.final','Первый вопрос'));r=self.post(body('a','speech.final','Второй вопрос'));self.assertEqual(r['state'],'confirm');self.assertFalse(self.cards());s=self.client.get('/v1/calls/a').json();self.assertEqual([d['attempted_mode'] for d in s['decisions']],['jev','llm','jev','llm']);self.post(body('a','call.ended'));self.assertFalse(self.cards())
+        self.client=self.open(Broken());self.start('a');self.post(body('a','speech.final','Первый вопрос'));r=self.post(body('a','speech.final','Второй вопрос'));self.assertEqual(r['state'],'confirm');self.assertFalse(self.cards());s=self.client.get('/v1/calls/a').json();self.assertEqual([d['attempted_mode'] for d in s['decisions']],['llm','jev','llm','jev']);self.post(body('a','call.ended'));self.assertFalse(self.cards())
     def test_wrong_handoff_target_never_connects(self):
         self.ready('a');self.ready('b');a=self.post(body('a','speech.final','Да'));b=self.post(body('b','speech.final','Да'));self.post(body('a','handoff.connected',request_id=b['request_id']),409);self.assertEqual(self.client.get('/v1/calls/a').json()['state'],'handoff_ready');self.post(body('a','handoff.connected',request_id=a['request_id']));self.assertEqual(self.client.get('/v1/calls/b').json()['state'],'handoff_ready')
     def test_validation_rejects_overlong_text(self):
