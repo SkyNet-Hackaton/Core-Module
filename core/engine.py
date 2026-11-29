@@ -48,6 +48,11 @@ TARIFFS_ANSWER={'text':'Точную цену по памяти называть
 # the technical track instead of the generic scope question.
 DEVICE_HINTS=re.compile(r'\b(?:горит|не горит|греется|лампочк\w*|индикатор\w*|моргает|мигает|светится|не светит\w*|светодиод\w*|роутер\w*|модем\w*|приставк\w*|экран\w*|вай[- ]?фай|вайфай|сигнал\w*|антенн\w*|палочк\w*|кабел\w*|лампа\w*|точк\w*)\b')
 FRUSTRATION=re.compile(r'\b(?:не понял\w*|не понимает\w*|вы что|что за|бестолков\w*|глуп\w*|туп\w*|не то|опять)\b')
+# Deterministic local layer: the client's own clear statements must survive
+# model wording drift, otherwise the official case A acceptance becomes flaky.
+PAYMENT_OK=re.compile(r'(?:деньги (?:на месте|пришли|дошли|зачислили|вернули)|плат[её]ж (?:зачисле|прошел|прошёл|поступил|отображ|видно|висит)|вижу плат[её]ж|списали|оплата прошла|оплат[аи] (?:прошл|зачисл)|зачислили)',re.I)
+SYMPTOM_FLAKY=re.compile(r'(?:пропада|то есть то нет|то появляется то|время от времени|периодически|обрыв\w*)',re.I)
+SYMPTOM_OUTAGE=re.compile(r'(?:нет доступа|нет интернета|интернет не работает|не работает интернет|пропал|отвалился|не включается|не подключается)',re.I)
 # A pending free-text goal must not swallow a bare color/indicator word or a
 # too-short fragment: «Оранжевый» is not a customer goal.
 GOAL_JUNK=re.compile(r'^(?:оранжев\w*|красн\w*|зелён\w*|зелен\w*|жёлт\w*|желт\w*|бел\w*|син\w*|голуб\w*|горит\w*|мигает\w*|мига\w*|лампочк\w*|индикатор\w*|не знаю|не помню|не скажу|не уверен|да|нет)\b|^.{0,3}$',re.I)
@@ -196,7 +201,30 @@ class Engine:
             previous=issue['facts'].get(f.key)
             issue['facts'][f.key]={'value':f.value,'source':'client_report','evidence':f.evidence,'turn_id':turn,'previous_value':previous['value'] if previous and previous['value']!=f.value else None}
             accepted+=1
+        accepted+=self.local_facts(s,text,turn)
         return accepted
+    def local_facts(self,s,text,turn):
+        """Deterministic extraction of the client's own obvious statements.
+
+        Fills only clearly stated facts the model may have missed; every value
+        comes from regexes over the client's words, evidence is the verbatim
+        turn, and nothing is invented or upgraded to a verified fact."""
+        low=normalized(text)
+        def put(c,key,value):
+            issue=s['issues'][c]
+            if key in issue['facts'] or redact(value)!=value: return 0
+            issue['facts'][key]={'value':value,'source':'client_report','evidence':text,'turn_id':turn,'previous_value':None}
+            return 1
+        n=0
+        if 'billing' in s['issues'] and s['issues']['billing']['status']=='pending':
+            n+=put('billing','payment_status','зачислен') if PAYMENT_OK.search(low) else 0
+        tech=s['issues'].get('technical')
+        if tech and tech['status']=='pending':
+            if SYMPTOM_FLAKY.search(low): n+=put('technical','symptom','нестабильное соединение')
+            elif SYMPTOM_OUTAGE.search(low): n+=put('technical','symptom','нет доступа в интернет')
+            devs=extract_devices(low)
+            if devs: n+=put('technical','devices',', '.join(devs))
+        return n
     def start_guide(self,s,issue):
         """Ask AI for a synthetic guide and start it, or return None.
 
@@ -271,7 +299,9 @@ class Engine:
             if c=='technical' and missing[0]=='devices' and not repeated and ('быстрее' in goal or 'скорост' in goal):
                 return self.say(s,'Понял, нужна более высокая скорость. На каких устройствах это заметно?')
             question=FOLLOWUPS.get(missing[0]) if repeated and missing[0] in FOLLOWUPS else QUESTIONS[c][missing[0]]
-            if model_reply: return self.say(s,model_reply)
+            # The payment-confirmation question is load-bearing for the official
+            # case: a model paraphrase without the payment stem breaks acceptance.
+            if model_reply and not (c=='billing' and missing[0]=='payment_status'): return self.say(s,model_reply)
             return self.say(s,question)
         if not force and c=='technical' and not issue.get('diagnostics') and len(s['issues']) == 1:
             # Diagnostics steps assume a connectivity problem; a symptom the
